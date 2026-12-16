@@ -13,10 +13,9 @@ import { currentStreak, DAILY_GOALS, goalOf, todayXp } from "../lib/xp.js";
 import { addDays, dayKey } from "../lib/srs.js";
 import { STATUS_LABEL } from "../lib/constants.js";
 import Buffalo, { BuffaloSays } from "../components/Buffalo.jsx";
+import Icon, { Train } from "../components/Icon.jsx";
 
-const LEVEL_ICON = { vocab: "あ", grammar: "文", quiz: "★" };
-// Horizontal offsets that make the path wind left and right.
-const WIND = [0, 56, 0, -56];
+const LEVEL_ICON = { vocab: "あ", grammar: "文", quiz: "合" };
 
 function StatsBar({ uid, userDoc }) {
   const [editing, setEditing] = useState(false);
@@ -28,20 +27,40 @@ function StatsBar({ uid, userDoc }) {
   return (
     <section className="stats">
       <div className={`stat-streak ${streak ? "lit" : ""}`} title="連續學習天數">
-        <span className="stat-icon">🔥</span>
+        <Icon name="flame" size={18} className="stat-icon" />
         <strong>{streak}</strong>
-        <span className="muted small">天{freezes > 0 && ` 🧊${freezes}`}</span>
+        <span className="small">天</span>
+        {freezes > 0 && (
+          <span className="small stat-freeze" title="連勝保護">
+            <Icon name="snow" size={14} />
+            {freezes}
+          </span>
+        )}
       </div>
       <Link to="/shop" className="stat-bones" title="骨頭" data-testid="home-bones">
-        🦴 <strong>{userDoc.bones ?? 0}</strong>
+        <Icon name="bone" size={18} /> <strong>{userDoc.bones ?? 0}</strong>
       </Link>
-      <button className="stat-goal" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-        <div className="stat-goal-text">
-          <span>今日目標</span>
-          <strong>{Math.min(xp, goal)} / {goal} XP</strong>
-        </div>
-        <div className="meter"><div style={{ width: `${Math.min(100, (xp / goal) * 100)}%` }} /></div>
-        {left && <span className="active-timer small">⚡ 雙倍經驗中 {left}</span>}
+      <button className="stat-goal ticket" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
+        <span className="ticket-main">
+          <span className="stat-goal-text">
+            <span className="retro-title">今日の目標</span>
+            <span className="ticket-stamp">本日限り有効</span>
+          </span>
+          <span className="meter segmented">
+            <span style={{ width: `${Math.min(100, (xp / goal) * 100)}%` }} />
+          </span>
+          {left ? (
+            <span className="active-timer small">
+              <Icon name="bolt" size={14} /> 雙倍經驗中 {left}
+            </span>
+          ) : (
+            <span className="ticket-no">學習線 ・ 1 日乘車券 ・ 點一下改目標</span>
+          )}
+        </span>
+        <span className="ticket-side">
+          <strong>{Math.min(xp, goal)}</strong>
+          <span>/ {goal} XP</span>
+        </span>
       </button>
       {editing && (
         <div className="goal-picker">
@@ -109,8 +128,8 @@ function ReviewTiles({ uid, refreshKey, studied }) {
   const cardCount = today ? today.due.length + today.newCards.length : null;
   return (
     <section className="tiles">
-      <Link to="/review" className="tile">
-        <span className="tile-icon">🃏</span>
+      <Link to="/review" className="tile tile-cards">
+        <Icon name="cards" size={26} className="tile-icon" />
         <span className="tile-body">
           <strong>單字卡複習</strong>
           <span className="muted small">
@@ -124,8 +143,8 @@ function ReviewTiles({ uid, refreshKey, studied }) {
           </span>
         </span>
       </Link>
-      <Link to="/mistakes" className="tile">
-        <span className="tile-icon">📕</span>
+      <Link to="/mistakes" className="tile tile-mistakes">
+        <Icon name="mistakes" size={26} className="tile-icon" />
         <span className="tile-body">
           <strong>錯題本</strong>
           <span className="muted small">
@@ -146,11 +165,12 @@ function Unit({ index, note, levels, userDoc, current }) {
         <div className="unit-label">
           第 {index + 1} 單元
           {note.jlptLevels?.map((l) => <span key={l} className={`level level-${l}`}>{l}</span>)}
-          {finished && <span className="unit-done">✓ 完成</span>}
+          <span className="unit-no">L{index + 1}</span>
         </div>
+        <h2>{title}</h2>
         <div className="unit-title-row">
-          <h2>{title}</h2>
-          <Link to={`/notes/${note.id}`} className="unit-note-link">看筆記</Link>
+          {finished ? <span className="unit-done"><Icon name="check" size={14} strokeWidth={3} /> 全線完成</span> : <span>學習線 各站停車</span>}
+          <Link to={`/notes/${note.id}`} className="unit-note-link">看筆記 →</Link>
         </div>
       </header>
 
@@ -168,10 +188,15 @@ function Unit({ index, note, levels, userDoc, current }) {
             const open = i === 0 || levelDone(userDoc, note.id, levels[i - 1].key);
             const isCurrent = current?.noteId === note.id && current.level === l.key;
             const state = done ? (levelPerfect(userDoc, note.id, l.key) ? "perfect" : "done") : open ? "open" : "locked";
-            const icon = done ? (state === "perfect" ? "👑" : "✓") : open ? LEVEL_ICON[l.key] : "🔒";
+            const icon = done ? (
+              <Icon name={state === "perfect" ? "crown" : "check"} size={24} strokeWidth={3} />
+            ) : open ? (
+              LEVEL_ICON[l.key]
+            ) : (
+              <Icon name="lock" size={20} />
+            );
             return (
-              <li key={l.key} className="node-row" style={{ transform: `translateX(${WIND[(index + i) % 4]}px)` }}>
-                {isCurrent && <span className="node-start">開始</span>}
+              <li key={l.key} className={`node-row ${done ? "passed" : ""}`}>
                 {state === "locked" ? (
                   <span className={`node ${state}`} aria-label={`${l.title}（未解鎖）`}>{icon}</span>
                 ) : (
@@ -184,7 +209,14 @@ function Unit({ index, note, levels, userDoc, current }) {
                     {icon}
                   </Link>
                 )}
-                <span className="node-label">{l.title}</span>
+                <span className="node-label">
+                  <span className="station-name">{l.title}<small>駅</small></span>
+                  {isCurrent && (
+                    <span className="node-start">
+                      <Train size={28} /> 開始
+                    </span>
+                  )}
+                </span>
                 {isCurrent && <Buffalo mood="idle" size={64} className="node-buddy" />}
               </li>
             );
@@ -269,8 +301,8 @@ export default function Learn() {
             <Unit key={u.note.id} index={i} note={u.note} levels={u.levels} userDoc={userDoc} current={current} />
           ))}
           <section className="unit unit-next">
-            <Link to="/new" className="node add" aria-label="新增筆記">＋</Link>
-            <span className="node-label">上傳新筆記，開啟下一個單元</span>
+            <Link to="/new" className="node add" aria-label="新增筆記"><Icon name="plus" size={26} strokeWidth={2.5} /></Link>
+            <span className="node-label">上傳新筆記，延伸下一段路線</span>
           </section>
         </div>
       )}

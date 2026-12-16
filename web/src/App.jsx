@@ -18,14 +18,15 @@ import Shop from "./pages/Shop.jsx";
 import Me from "./pages/Me.jsx";
 import Buffalo from "./components/Buffalo.jsx";
 import BadgeToast from "./components/BadgeToast.jsx";
+import Icon from "./components/Icon.jsx";
 import { applyStreakFreeze } from "./lib/game.js";
 
 const NAV = [
-  { to: "/", label: "學習", icon: "🐾", end: true },
-  { to: "/notes", label: "筆記", icon: "📒" },
-  { to: "/rank", label: "排行榜", icon: "🏆" },
-  { to: "/shop", label: "商店", icon: "🦴" },
-  { to: "/me", label: "我的", icon: "🐶" },
+  { to: "/", label: "學習", icon: "learn", end: true },
+  { to: "/notes", label: "筆記", icon: "notes" },
+  { to: "/rank", label: "排行榜", icon: "trophy" },
+  { to: "/shop", label: "商店", icon: "bone" },
+  { to: "/me", label: "我的", icon: "user" },
 ];
 
 /** Spends streak freezes on days missed since the last visit. */
@@ -41,7 +42,7 @@ function NavLinks({ className }) {
     <nav className={className}>
       {NAV.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end}>
-          <span className="nav-icon" aria-hidden="true">{n.icon}</span>
+          <Icon name={n.icon} className="nav-icon" />
           <span className="nav-label">{n.label}</span>
         </NavLink>
       ))}
@@ -82,7 +83,11 @@ export default function App() {
         <>
           <header className="topbar">
             <Link to="/" className="brand">
-              <Buffalo size={34} className="brand-dog" /> <span className="brand-name">日文筆記本</span>
+              <Buffalo size={38} className="brand-dog" />
+              <span className="brand-text">
+                <span className="brand-name">日文筆記本</span>
+                <span className="brand-sub">NIHONGO LINE</span>
+              </span>
             </Link>
             <NavLinks className="topnav" />
             <div className="topbar-user">
