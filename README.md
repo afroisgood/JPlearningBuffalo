@@ -6,13 +6,16 @@
 - 需求規格：[docs/SPEC.md](docs/SPEC.md)
 - 上線設定步驟：[docs/SETUP.md](docs/SETUP.md)
 
-## 目前功能（MVP）
+## 目前功能
 
 - Google 登入＋白名單
 - 拍照或從相簿上傳，一篇筆記最多 6 張，上傳前自動縮圖
 - AI 分析：整理筆記、文法解說、單字表（假名注音）、錯誤訂正、原文、練習題
 - 筆記列表、JLPT 等級篩選、搜尋
 - 每人每日分析張數上限
+- 單字卡複習：分析完的單字與文法自動變成單字卡，依記憶曲線（間隔重複）安排複習
+- 首頁「今日複習」：待複習、新卡（每天最多 20 張）、連續學習天數
+- 單字卡管理：搜尋、篩選、暫停或刪除卡片
 
 ## 架構
 
@@ -29,6 +32,10 @@ Claude API 金鑰只存在 Firebase 的 Secret Manager，不會出現在網頁�
 
 ```bash
 npm --prefix functions test
+```
+
+```bash
+npm --prefix web test
 ```
 
 ```bash

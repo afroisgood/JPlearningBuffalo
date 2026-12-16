@@ -27,6 +27,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, write: if owner(uid);
 
+      // Flashcards and their review schedule.
+      match /cards/{cardId} {
+        allow read, write: if owner(uid);
+      }
+
       // Daily analysis counts: written only by Cloud Functions.
       match /usage/{day} {
         allow read: if owner(uid);

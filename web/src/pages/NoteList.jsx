@@ -6,6 +6,8 @@ import { db, storage } from "../lib/firebase.js";
 import { useAuth } from "../lib/auth.jsx";
 import { JLPT_LEVELS, STATUS_LABEL } from "../lib/constants.js";
 import { formatDate } from "../lib/dates.js";
+import { ensureCards } from "../lib/cards.js";
+import TodayPanel from "../components/TodayPanel.jsx";
 
 function Thumb({ path }) {
   const [url, setUrl] = useState(null);
@@ -21,6 +23,13 @@ export default function NoteList() {
   const [error, setError] = useState("");
   const [level, setLevel] = useState("all");
   const [search, setSearch] = useState("");
+
+  // Turn finished notes into flashcards (including notes from before cards existed).
+  const cardKey = (notes ?? []).map((n) => `${n.id}:${n.cardCount ?? ""}`).join(",");
+  useEffect(() => {
+    (notes ?? []).forEach((n) => ensureCards(user.uid, n).catch(() => {}));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cardKey, user.uid]);
 
   useEffect(() => {
     const q = query(collection(db, "users", user.uid, "notes"), orderBy("createdAt", "desc"));
@@ -42,6 +51,8 @@ export default function NoteList() {
 
   return (
     <>
+      <TodayPanel uid={user.uid} refreshKey={cardKey} />
+
       <div className="page-head">
         <h1>我的筆記</h1>
         <Link to="/new" className="button primary">＋ 新增筆記</Link>

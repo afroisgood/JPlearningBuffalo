@@ -6,7 +6,8 @@
     "dev": "vite",
     "dev:emulators": "VITE_USE_EMULATORS=true vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test src/lib/*.test.js"
   },
   "dependencies": {
     "firebase": "^13.5.1",
