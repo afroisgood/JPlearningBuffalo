@@ -65,6 +65,7 @@ const clean = (s) => (s ?? "").trim();
 function pickDistractors(answer, lists, n, rng, value = (c) => c, reject = () => false) {
   const seen = new Set([normalizeJa(answer)]);
   const out = [];
+  if (n <= 0) return out;
   for (const list of lists) {
     for (const c of shuffle(list, rng)) {
       const text = clean(value(c));

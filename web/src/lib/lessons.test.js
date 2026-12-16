@@ -129,6 +129,33 @@ test("grammar level: pattern choice, sentence order, and meaning", () => {
   assert.notEqual(order.pieces.join(""), chunkSentence(order.answer).join(""), "pieces are shuffled");
 });
 
+test("long sentences get no wrong pieces, short ones only a couple", () => {
+  const examples = [
+    { ja: "私にとって映画館は魔法の世界のような場所だ。", zh: "對我來說電影院是像魔法世界般的地方。" },
+    { ja: "子どもにとって遊びは大切だ。", zh: "對孩子來說玩很重要。" },
+    { ja: "彼にとって日本語は難しい言葉です。", zh: "對他來說日語是很難的語言。" },
+    { ja: "猫が好き。", zh: "喜歡貓。" },
+  ];
+  const big = {
+    id: "big",
+    status: "done",
+    analysis: {
+      grammar: examples.map((e, i) => ({ pattern: `〜にとって${i}`, meaning: `對…來說${i}`, examples: [e] })),
+      vocab: ["主人公", "観客", "叫ぶ", "体験", "集中", "印象"].map((w) => ({ word: w, reading: "", meaning: w })),
+      quiz: [],
+    },
+  };
+  for (let seed = 1; seed <= 20; seed++) {
+    for (const q of lessonQuestions("grammar", big, buildPool([big]), seededRandom(seed))) {
+      if (q.kind !== "reorder") continue;
+      const own = chunkSentence(q.answer, 1).length;
+      const extra = q.pieces.length - own;
+      assert.ok(q.pieces.length <= 8, `${q.pieces.length} pieces for ${q.answer}`);
+      assert.equal(extra, own >= 4 ? 0 : own === 3 ? 1 : 2, `${q.answer}: ${q.pieces}`);
+    }
+  }
+});
+
 test("quiz level converts every AI question type", () => {
   const qs = lessonQuestions("quiz", note, pool, seededRandom(5));
   assert.deepEqual(qs.map((q) => q.kind), ["choice", "choice", "reorder", "reorder"]);
