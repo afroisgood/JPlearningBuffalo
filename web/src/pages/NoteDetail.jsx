@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
 import { getDownloadURL, ref } from "firebase/storage";
 import { db, storage } from "../lib/firebase.js";
 import { useAuth } from "../lib/auth.jsx";
 import { formatDate } from "../lib/dates.js";
+import { deleteNoteWithCards, ensureCards } from "../lib/cards.js";
 import { Ruby, RubyBlock, stripRuby } from "../components/Furigana.jsx";
 
 const TABS = [
@@ -194,6 +195,10 @@ export default function NoteDetail() {
     [user.uid, noteId],
   );
 
+  useEffect(() => {
+    if (note) ensureCards(user.uid, note).catch(() => {});
+  }, [note, user.uid]);
+
   if (note === undefined) return <div className="spinner" />;
   if (note === null) {
     return (
@@ -206,8 +211,8 @@ export default function NoteDetail() {
 
   const retry = () => updateDoc(noteRef, { status: "queued", updatedAt: serverTimestamp() });
   const remove = async () => {
-    if (!confirm("確定要刪除這篇筆記和照片嗎？")) return;
-    await deleteDoc(noteRef);
+    if (!confirm("確定要刪除這篇筆記、照片和它的單字卡嗎？")) return;
+    await deleteNoteWithCards(user.uid, noteId);
     navigate("/", { replace: true });
   };
 
@@ -260,6 +265,11 @@ export default function NoteDetail() {
               </button>
             ))}
           </nav>
+          {note.cardCount > 0 && (
+            <p className="cards-note muted small">
+              已建立 {note.cardCount} 張單字卡 · <Link to="/review">去複習</Link>
+            </p>
+          )}
           <label className="toggle">
             <input type="checkbox" checked={furigana} onChange={(e) => setFurigana(e.target.checked)} />
             顯示假名注音
