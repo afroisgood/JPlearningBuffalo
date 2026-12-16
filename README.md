@@ -1,1 +1,38 @@
-# JPlearningBuffalo
+# 日文筆記本 JPlearningBuffalo
+
+拍下日文學習筆記，AI（Claude）自動辨識、整理、分析文法與單字，並產生練習題。
+使用 Google 帳號登入，只有白名單成員可以使用。
+
+- 需求規格：[docs/SPEC.md](docs/SPEC.md)
+- 上線設定步驟：[docs/SETUP.md](docs/SETUP.md)
+
+## 目前功能（MVP）
+
+- Google 登入＋白名單
+- 拍照或從相簿上傳，一篇筆記最多 6 張，上傳前自動縮圖
+- AI 分析：整理筆記、文法解說、單字表（假名注音）、錯誤訂正、原文、練習題
+- 筆記列表、JLPT 等級篩選、搜尋
+- 每人每日分析張數上限
+
+## 架構
+
+| 部分 | 技術 | 位置 |
+|---|---|---|
+| 網頁 | React + Vite，部署到 GitHub Pages | `web/` |
+| 登入、資料、照片 | Firebase Auth / Firestore / Storage | `firestore.rules`、`storage.rules` |
+| AI 分析 | Cloud Functions 呼叫 Claude API（Sonnet 5.5） | `functions/` |
+
+分析流程：網頁上傳照片 → 筆記狀態設為 `queued` → Cloud Function 檢查白名單與每日上限 → 呼叫 Claude → 結果寫回筆記。
+Claude API 金鑰只存在 Firebase 的 Secret Manager，不會出現在網頁。
+
+## 開發
+
+```bash
+npm --prefix functions test
+```
+
+```bash
+npm --prefix web run build
+```
+
+用模擬器在本機跑完整流程：見 [docs/SETUP.md](docs/SETUP.md#本機開發選用)。
