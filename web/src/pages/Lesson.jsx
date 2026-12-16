@@ -28,8 +28,15 @@ import { normalizeJa } from "../lib/ruby.js";
 import { isTypedCorrect, romajiToHiragana } from "../lib/kana.js";
 import { Ruby } from "../components/Furigana.jsx";
 import Buffalo, { buffaloLine } from "../components/Buffalo.jsx";
+import Stamp from "../components/Stamp.jsx";
+import SoundToggle from "../components/SoundToggle.jsx";
+import { buzz, play } from "../lib/sound.js";
+import { dayKey } from "../lib/srs.js";
+import { stampInk } from "../lib/stamps.js";
 
 const PRACTICE_SIZE = 10;
+/** Combo counts that get a popup: 3, then every 5. */
+const comboMilestone = (n) => n === 3 || (n >= 5 && n % 5 === 0);
 // Emulator builds mark the right answers so end-to-end tests can play.
 const TEST = import.meta.env.VITE_USE_EMULATORS === "true";
 
@@ -181,8 +188,17 @@ function Hearts({ left }) {
 function Feedback({ q, checked, line, onNext }) {
   return (
     <div className={`feedback ${checked.correct ? "ok" : "bad"}`} role="status">
+      {checked.combo > 0 && (
+        <div className="combo-pop" key={checked.combo} data-testid="combo">
+          <span className="combo-n">{checked.combo}</span>連続！
+        </div>
+      )}
       <div className="feedback-inner">
-        <Buffalo mood={checked.correct ? "happy" : "sad"} size={64} />
+        <Buffalo
+          mood={checked.correct ? (checked.combo ? "cheer" : "happy") : "sad"}
+          size={64}
+          className={checked.combo ? "wiggle" : ""}
+        />
         <div className="feedback-text">
           <strong>{checked.correct ? line : "正確答案："}</strong>
           {!checked.correct && q.kind !== "match" && (
@@ -199,29 +215,81 @@ function Feedback({ q, checked, line, onNext }) {
   );
 }
 
-function ResultScreen({ mode, outcome, onRetry }) {
+function ResultScreen({ mode, outcome, onRetry, station }) {
   const navigate = useNavigate();
-  const { result, correctFirst, total, cleared } = outcome;
+  const { result, correctFirst, total, cleared, bestCombo } = outcome;
   const reachedGoal = result?.reachedGoal;
+  const perfect = total > 0 && correctFirst === total;
+  const today = dayKey();
+  const practice = mode === "practice";
+  const title = practice ? "錯題本" : station.title;
+  const ink = practice ? "#d23c2a" : stampInk(station.no);
+
+  // 啪! The stamp lands, then the departure chime plays.
+  useEffect(() => {
+    const t1 = setTimeout(() => play("stamp"), 620);
+    const t2 = setTimeout(() => play("depart"), 1000);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, []);
+
   return (
     <div className="lesson-end">
-      <Buffalo mood="cheer" size={150} />
-      <h1>{mode === "lesson" ? "過關！" : "練習完成！"}</h1>
+      <Buffalo mood="cheer" size={120} />
+      <h1>{practice ? "練習完成！" : "過關！"}</h1>
       <p className="muted">{buffaloLine("finish")}</p>
-      <div className="result-cards">
-        <div className="result-card xp">
-          <span>獲得{result?.doubled ? " ⚡×2" : ""}</span>
-          <strong>+{result ? result.gainedXp : outcome.xp} XP</strong>
+
+      <div className="result-ticket" data-testid="result-ticket">
+        <div className="rt-top">
+          <span>日文筆記本線</span>
+          <span>乗車記録</span>
         </div>
-        {result?.gainedBones > 0 && (
-          <div className="result-card bones"><span>骨頭</span><strong>+{result.gainedBones} 🦴</strong></div>
-        )}
-        <div className="result-card acc">
-          <span>正確率</span><strong>{total ? Math.round((correctFirst / total) * 100) : 100}%</strong>
+        <div className="rt-station">
+          {!practice && <small className="rt-no">L{station.no}</small>}
+          <strong className="ja">
+            {title}
+            {!practice && <span className="rt-eki">駅</span>}
+          </strong>
         </div>
-        {result && <div className="result-card streak"><span>連續</span><strong>🔥 {result.streak} 天</strong></div>}
+        <div className="rt-level">{practice ? "復習列車" : `${station.levelTitle}の段`}</div>
+        <dl className="rt-rows">
+          <div className="rt-row xp">
+            <dt>經驗值{result?.doubled ? " ⚡×2" : ""}</dt>
+            <dd>+{result ? result.gainedXp : outcome.xp} XP</dd>
+          </div>
+          {result?.gainedBones > 0 && (
+            <div className="rt-row bones"><dt>骨頭</dt><dd>+{result.gainedBones} 🦴</dd></div>
+          )}
+          <div className="rt-row acc">
+            <dt>正確率</dt><dd>{total ? Math.round((correctFirst / total) * 100) : 100}%</dd>
+          </div>
+          {bestCombo >= 2 && <div className="rt-row combo"><dt>最高連續答對</dt><dd>{bestCombo} 題</dd></div>}
+          {result && <div className="rt-row streak"><dt>連續學習</dt><dd>🔥 {result.streak} 天</dd></div>}
+        </dl>
+        <div className="rt-foot">
+          <span>{today.replaceAll("-", ".")}</span>
+          <span>本日限り有効</span>
+        </div>
+        <Stamp
+          className="rt-stamp"
+          title={title}
+          no={practice ? undefined : station.no}
+          on={today}
+          ink={ink}
+          tilt={-14}
+          size={104}
+          label={perfect ? "全問正解" : practice ? "復習" : "通過"}
+        />
       </div>
-      {mode === "practice" && <p>移出錯題本 {cleared} 題（連續答對 2 次就會移出）</p>}
+
+      {result?.finishedUnit && (
+        <p className="unit-stamp-note" data-testid="unit-stamp-note">
+          🎉 L{station.no}「{title}」全線完成！印章收進了<Link to="/me">駅スタンプ帳</Link>
+        </p>
+      )}
+      {practice && <p>移出錯題本 {cleared} 題（連續答對 2 次就會移出）</p>}
       {result && (
         <div className="goal-progress">
           <div className="muted small">今日目標 {Math.min(result.after, result.goal)} / {result.goal} XP</div>
@@ -249,7 +317,7 @@ function ResultScreen({ mode, outcome, onRetry }) {
   );
 }
 
-function LessonRun({ mode, questions, noteId, level, levels, title, onRestart }) {
+function LessonRun({ mode, questions, noteId, level, levels, title, station, onRestart }) {
   const { user } = useAuth();
   const userDoc = useUserDoc();
   const [refilling, setRefilling] = useState(false);
@@ -265,6 +333,8 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
   const [phase, setPhase] = useState("play");
   const [earned, setEarned] = useState(0);
   const [outcome, setOutcome] = useState(null);
+  const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
   // Mistake-book saves still in flight; each resolves to true if the entry was cleared.
   const pending = useRef([]);
 
@@ -275,7 +345,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
   const save = useCallback(async () => {
     const correctFirst = total - missed.size;
     const cleared = (await Promise.all(pending.current)).filter(Boolean).length;
-    const base = { correctFirst, total, cleared };
+    const base = { correctFirst, total, cleared, bestCombo };
     if (mode === "lesson") {
       const perfect = missed.size === 0;
       const xp = XP.lesson + (perfect ? XP.perfect : 0);
@@ -294,7 +364,26 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
       }
     }
     setPhase("done");
-  }, [earned, level, missed.size, mode, noteId, total, user.uid]);
+  }, [bestCombo, earned, level, missed.size, mode, noteId, total, user.uid]);
+
+  /** Sound, vibration and the combo count for an answer; returns the popup number (or 0). */
+  const react = useCallback(
+    (correct) => {
+      if (!correct) {
+        setCombo(0);
+        play("wrong");
+        buzz(80);
+        return 0;
+      }
+      const n = combo + 1;
+      setCombo(n);
+      setBestCombo((b) => Math.max(b, n));
+      const milestone = comboMilestone(n);
+      play(milestone ? "combo" : "correct");
+      return milestone ? n : 0;
+    },
+    [combo],
+  );
 
   const canCheck =
     q &&
@@ -315,7 +404,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
         : q.kind === "type"
           ? isTypedCorrect(response, q.accept)
           : isReorderCorrect(response.map((i) => q.pieces[i]), q.answer);
-    setChecked({ correct });
+    setChecked({ correct, combo: react(correct) });
     setLine(buffaloLine(correct ? "correct" : "wrong"));
     if (mode === "lesson") {
       if (!correct) {
@@ -328,7 +417,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
       if (correct) setEarned((x) => x + XP.mistake);
       pending.current.push(answerMistake(user.uid, item.entry, correct).catch(() => false));
     }
-  }, [canCheck, item, mode, q, response, title, user.uid]);
+  }, [canCheck, item, mode, q, react, response, title, user.uid]);
 
   const next = useCallback(() => {
     if (!checked) return;
@@ -378,7 +467,13 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
   };
 
   if (phase === "saving") return <div className="lesson"><div className="spinner" /></div>;
-  if (phase === "done") return <div className="lesson"><ResultScreen mode={mode} outcome={outcome} onRetry={save} /></div>;
+  if (phase === "done") {
+    return (
+      <div className="lesson">
+        <ResultScreen mode={mode} outcome={outcome} onRetry={save} station={station} />
+      </div>
+    );
+  }
   if (phase === "failed") {
     return (
       <div className="lesson">
@@ -422,6 +517,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
           <div style={{ width: `${(solved / total) * 100}%` }} />
         </div>
         {mode === "lesson" ? <Hearts left={hearts} /> : <span className="muted small">{solved}/{total}</span>}
+        <SoundToggle className="lesson-sound" />
       </div>
 
       <div className="lesson-body">
@@ -442,7 +538,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
             key={`${pos}-${q.id}`}
             q={q}
             onSolved={() => {
-              setChecked({ correct: true });
+              setChecked({ correct: true, combo: react(true) });
               setLine(buffaloLine("correct"));
             }}
           />
@@ -487,7 +583,8 @@ export default function Lesson({ mode = "lesson" }) {
         return { questions, title: "錯題本" };
       }
       const snap = await getDocs(collection(db, "users", user.uid, "notes"));
-      const notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const ms = (n) => n.createdAt?.toMillis?.() ?? Infinity;
+      const notes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(a) - ms(b));
       const note = notes.find((n) => n.id === noteId);
       if (!note) throw new Error("找不到這份筆記。");
       const pool = buildPool(notes);
@@ -496,6 +593,7 @@ export default function Lesson({ mode = "lesson" }) {
         questions: qs.map((q) => ({ q })),
         levels: unitLevels(note, pool).map((l) => l.key),
         title: note.title || note.analysis?.title || "",
+        stationNo: notes.indexOf(note) + 1,
       };
     })().then(
       (s) => live && (s.questions.length ? setSetup(s) : setError(mode === "practice" ? "錯題本是空的，太厲害了！" : "這一關沒有題目。")),
@@ -529,6 +627,7 @@ export default function Lesson({ mode = "lesson" }) {
       level={level}
       levels={setup.levels ?? []}
       title={setup.title || levelTitle}
+      station={{ no: setup.stationNo ?? 1, title: setup.title || "無題", levelTitle: levelTitle ?? "" }}
       onRestart={() => setRound((r) => r + 1)}
     />
   );

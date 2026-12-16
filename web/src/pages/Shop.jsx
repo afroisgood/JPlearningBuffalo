@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "../lib/auth.jsx";
 import { useUserDoc } from "../lib/userdoc.jsx";
-import { buy, wear } from "../lib/game.js";
-import { doubleXpActive, ITEMS, OUTFITS } from "../lib/economy.js";
+import { buy, pullGacha, wear } from "../lib/game.js";
+import { doubleXpActive, GACHA_OUTFITS, ITEMS, OUTFITS } from "../lib/economy.js";
 import Buffalo, { OutfitIcon } from "../components/Buffalo.jsx";
+import Gacha from "../components/Gacha.jsx";
+import SoundToggle from "../components/SoundToggle.jsx";
 
 /** "mm:ss" left on a running double-XP card. */
 export function useCountdown(until) {
@@ -46,9 +48,16 @@ export default function Shop() {
     <>
       <div className="page-head">
         <h1>骨頭商店</h1>
-        <span className="bone-balance" data-testid="bones">🦴 {bones}</span>
+        <span className="shop-head-right">
+          <SoundToggle />
+          <span className="bone-balance" data-testid="bones">🦴 {bones}</span>
+        </span>
       </div>
       <p className="muted small">過關、達成每日目標、拿到徽章都能得到骨頭。</p>
+
+      <h2 className="section-title">ガチャガチャ <span className="muted small">扭蛋機</span></h2>
+      <Gacha bones={bones} outfit={userDoc.outfit} pull={() => pullGacha(user.uid)} />
+
       {message && <p className={message.ok ? "ok-text" : "error"} role="status">{message.text}</p>}
 
       <h2 className="section-title">道具</h2>
@@ -107,6 +116,32 @@ export default function Shop() {
                 >
                   {worn ? "脫下" : "穿上"}
                 </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <h2 className="section-title">扭蛋限定 <span className="muted small">{GACHA_OUTFITS.filter((o) => userDoc.owned?.[o.id]).length} / {GACHA_OUTFITS.length}</span></h2>
+      <ul className="outfit-grid">
+        {GACHA_OUTFITS.map((o) => {
+          const owned = !!userDoc.owned?.[o.id];
+          const worn = userDoc.outfit?.[o.slot] === o.id;
+          return (
+            <li key={o.id} className={`outfit gacha-outfit ${worn ? "worn" : ""} ${owned ? "" : "unknown"}`}>
+              <span className={`outfit-stars r${o.rarity}`}>{"★".repeat(o.rarity)}</span>
+              <OutfitIcon id={o.id} size={56} />
+              <span className="outfit-name">{owned ? o.name : "？？？"}</span>
+              {owned ? (
+                <button
+                  className={`button small ${worn ? "" : "primary"}`}
+                  disabled={busy === o.id}
+                  onClick={() => run(o.id, () => wear(user.uid, o.slot, worn ? null : o.id))}
+                >
+                  {worn ? "脫下" : "穿上"}
+                </button>
+              ) : (
+                <span className="muted small">從扭蛋抽</span>
               )}
             </li>
           );

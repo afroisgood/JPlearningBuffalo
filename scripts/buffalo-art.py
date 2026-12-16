@@ -185,6 +185,49 @@ def hat(name):
         stroke(d, crown, rnd, 2, INK, 0.3, closed=True)
         spray(d, CX - 10, top - 4, 4, 25, (255, 240, 150, 255), rnd)
         d.rectangle([CX - 2, top - 6, CX + 2, top - 2], fill=(230, 40, 60, 255))
+    # --- gacha-only hats ---
+    elif name == "stationCap":
+        # Station master's cap: navy crown, red stripe, gold badge, black visor.
+        crown = [(CX - 26, top + 6), (CX - 30, top - 10), (CX - 14, top - 17), (CX + 14, top - 17), (CX + 30, top - 10), (CX + 26, top + 6)]
+        d.polygon(crown, fill=(29, 42, 74, 255))
+        spray(d, CX - 12, top - 11, 5, 30, (60, 78, 120, 255), rnd)
+        d.polygon([(CX - 27, top - 1), (CX + 27, top - 1), (CX + 26, top + 4), (CX - 26, top + 4)], fill=(210, 60, 42, 255))
+        stroke(d, crown, rnd, 2, INK, 0.3, closed=True)
+        d.ellipse([CX - 5, top - 12, CX + 5, top - 2], fill=(232, 169, 59, 255), outline=INK)
+        d.point([(CX - 1, top - 9), (CX, top - 9)], fill=(255, 240, 170, 255))
+        visor = [(CX - 28, top + 5), (CX + 28, top + 5), (CX + 22, top + 12), (CX - 22, top + 12)]
+        d.polygon(visor, fill=(8, 8, 10, 255))
+        d.line([(CX - 18, top + 7), (CX + 6, top + 7)], fill=(90, 90, 105, 255), width=1)
+    elif name == "strawHat":
+        brim = wobble(CX, top + 4, 40, 9, rnd, 0.6, 28)
+        d.polygon(brim, fill=(236, 200, 110, 255))
+        dome = arc(CX, top + 3, 20, 17, math.pi, 2 * math.pi, 14)
+        d.polygon(dome, fill=(246, 214, 128, 255))
+        d.polygon([(CX - 20, top - 3), (CX + 20, top - 3), (CX + 20, top + 3), (CX - 20, top + 3)], fill=(210, 50, 40, 255))
+        for k in range(-36, 37, 6):
+            d.point([(CX + k, top + 6 + abs(k) // 12)], fill=(200, 160, 80, 255))
+        spray(d, CX - 8, top - 8, 4, 18, (255, 236, 170, 255), rnd)
+        stroke(d, brim, rnd, 2, INK, 0.3, closed=True)
+        stroke(d, dome, rnd, 2, INK, 0.3)
+    elif name == "sakura":
+        fx, fy = CX - 22, top + 12
+        for i in range(5):
+            t = -math.pi / 2 + i * 2 * math.pi / 5
+            px_, py_ = fx + math.cos(t) * 6, fy + math.sin(t) * 6
+            petal = wobble(px_, py_, 4.5, 4.5, rnd, 0.4, 10)
+            d.polygon(petal, fill=(255, 183, 206, 255), outline=(200, 90, 130, 255))
+            d.point([(fx + math.cos(t) * 9, fy + math.sin(t) * 9)], fill=(200, 90, 130, 255))
+        d.ellipse([fx - 3, fy - 3, fx + 3, fy + 3], fill=(255, 214, 0, 255), outline=(200, 120, 40, 255))
+    elif name == "leaf":
+        # The leaf a tanuki puts on its head to transform.
+        leaf = [(CX - 2, top + 4), (CX - 14, top - 6), (CX - 12, top - 20), (CX - 2, top - 28), (CX + 8, top - 18), (CX + 8, top - 4)]
+        d.polygon(leaf, fill=(70, 160, 70, 255))
+        spray(d, CX - 7, top - 16, 4, 20, (130, 205, 110, 255), rnd)
+        stroke(d, leaf, rnd, 2, (20, 70, 25, 255), 0.3, closed=True)
+        stroke(d, [(CX - 2, top + 6), (CX - 2, top - 24)], rnd, 1, (20, 90, 30, 255), 0.2)
+        for y in (top - 6, top - 13, top - 19):
+            d.line([(CX - 2, y), (CX - 8, y - 4)], fill=(20, 90, 30, 255), width=1)
+            d.line([(CX - 2, y), (CX + 4, y - 4)], fill=(20, 90, 30, 255), width=1)
     return img
 
 
@@ -210,6 +253,25 @@ def acc(name):
             d.polygon(lens, fill=(5, 5, 8, 255), outline=(90, 90, 105, 255))
             d.line([(CX + s * 8, ey - 4), (CX + s * 14, ey - 4)], fill=(130, 130, 145, 255), width=1)
         d.line([(CX - 3, ey - 6), (CX + 3, ey - 6)], fill=(90, 90, 105, 255), width=2)
+    # --- gacha-only accessories ---
+    elif name == "bell":
+        y = CY + 29
+        collar = [(CX - 24, y - 2), (CX, y + 3), (CX + 24, y - 2), (CX + 24, y + 3), (CX, y + 8), (CX - 24, y + 3)]
+        d.polygon(collar, fill=(210, 50, 40, 255))
+        stroke(d, collar, rnd, 2, INK, 0.3, closed=True)
+        bell = wobble(CX, y + 11, 6, 6, rnd, 0.3, 16)
+        d.polygon(bell, fill=(240, 190, 40, 255))
+        spray(d, CX - 3, y + 8, 2, 8, (255, 245, 180, 255), rnd)
+        stroke(d, bell, rnd, 2, INK, 0.2, closed=True)
+        d.line([(CX - 5, y + 11), (CX + 5, y + 11)], fill=INK, width=1)
+        d.ellipse([CX - 1.5, y + 12, CX + 1.5, y + 15], fill=INK)
+    elif name == "bandana":
+        y = CY + 27
+        cloth = [(CX - 26, y), (CX + 26, y), (CX + 4, y + 17), (CX - 4, y + 17)]
+        d.polygon(cloth, fill=(42, 140, 130, 255))
+        for (x, yy) in [(CX - 14, y + 4), (CX + 2, y + 4), (CX + 14, y + 4), (CX - 5, y + 10), (CX + 7, y + 10), (CX, y + 14)]:
+            d.ellipse([x - 1.5, yy - 1.5, x + 1.5, yy + 1.5], fill=WHITE)
+        stroke(d, cloth, rnd, 2, INK, 0.3, closed=True)
     return img
 
 
@@ -236,8 +298,8 @@ def bbox(img):
 
 
 MOODS = ["idle", "happy", "cheer", "sad", "sleep", "think"]
-HATS = ["schoolCap", "hachimaki", "partyHat", "crown"]
-ACCS = ["bowtie", "glasses", "sunglasses"]
+HATS = ["schoolCap", "hachimaki", "partyHat", "crown", "stationCap", "strawHat", "sakura", "leaf"]
+ACCS = ["bowtie", "glasses", "sunglasses", "bell", "bandana"]
 
 art = {m: face(head(m), m) for m in MOODS}
 hats = {h: hat(h) for h in HATS}

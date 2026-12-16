@@ -52,6 +52,61 @@ export const OUTFITS = [
   { id: "sunglasses", slot: "acc", name: "墨鏡", price: 60 },
 ];
 
+/**
+ * Gacha-only outfits. `rarity` is 1–3 stars; GACHA_ODDS gives the chance of
+ * each rarity (a star level is picked first, then an item within it).
+ */
+export const GACHA_OUTFITS = [
+  { id: "stationCap", slot: "hat", name: "駅長帽", rarity: 3 },
+  { id: "strawHat", slot: "hat", name: "麦わら帽子", rarity: 2 },
+  { id: "bell", slot: "acc", name: "鈴鐺項圈", rarity: 2 },
+  { id: "sakura", slot: "hat", name: "櫻花髮夾", rarity: 1 },
+  { id: "leaf", slot: "hat", name: "狸貓的葉子", rarity: 1 },
+  { id: "bandana", slot: "acc", name: "點點領巾", rarity: 1 },
+];
+export const GACHA_PRICE = 20;
+/** Bones given back when a capsule holds something already owned. */
+export const GACHA_REFUND = 8;
+export const GACHA_ODDS = { 1: 0.6, 2: 0.3, 3: 0.1 };
+
+/** Every outfit, from the shop and the gacha. */
+export const ALL_OUTFITS = [...OUTFITS, ...GACHA_OUTFITS];
+
+/** Picks a capsule: a rarity by GACHA_ODDS, then an item of that rarity. */
+export function gachaDraw(rng = Math.random) {
+  let roll = rng();
+  let rarity = 1;
+  for (const r of [3, 2, 1]) {
+    if (roll < GACHA_ODDS[r]) {
+      rarity = r;
+      break;
+    }
+    roll -= GACHA_ODDS[r];
+  }
+  const pool = GACHA_OUTFITS.filter((o) => o.rarity === rarity);
+  return pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))];
+}
+
+/**
+ * The update for one gacha pull, or an error message. A new item is added to
+ * the wardrobe (and worn); a repeat gives GACHA_REFUND bones back.
+ */
+export function gachaUpdate(user, rng = Math.random) {
+  const bones = user.bones ?? 0;
+  if (bones < GACHA_PRICE) return { error: `骨頭不夠，還差 ${GACHA_PRICE - bones} 根。` };
+  const item = gachaDraw(rng);
+  const repeat = !!user.owned?.[item.id];
+  const update = {
+    bones: bones - GACHA_PRICE + (repeat ? GACHA_REFUND : 0),
+    stats: { ...(user.stats ?? {}), gacha: (user.stats?.gacha ?? 0) + 1 },
+  };
+  if (!repeat) {
+    update.owned = { ...(user.owned ?? {}), [item.id]: true };
+    update.outfit = { ...(user.outfit ?? {}), [item.slot]: item.id };
+  }
+  return { update, item, repeat };
+}
+
 export const AVATAR_COLORS = ["#f6e5e1", "#fde9b8", "#d8efdf", "#dbe9f6", "#e9def5", "#e7e0d6"];
 
 const stat = (u, k) => u.stats?.[k] ?? 0;
@@ -72,6 +127,14 @@ export const BADGES = [
   { id: "cards100", icon: "🃏", name: "百張單字卡", desc: "複習 100 次單字卡", bones: 20, test: (u) => stat(u, "cards") >= 100 },
   { id: "mistakes10", icon: "📕", name: "錯題剋星", desc: "從錯題本移出 10 題", bones: 20, test: (u) => stat(u, "mistakesCleared") >= 10 },
   { id: "notes5", icon: "📸", name: "筆記收藏家", desc: "分析完成 5 份筆記", bones: 20, test: (u, ctx) => (ctx.notesDone ?? 0) >= 5 },
+  {
+    id: "allStations",
+    icon: "🚉",
+    name: "全線制霸",
+    desc: "至少 3 站，而且每一站都蓋到印章",
+    bones: 50,
+    test: (u, ctx) => (ctx.stationsTotal ?? 0) >= 3 && ctx.stationsDone === ctx.stationsTotal,
+  },
 ];
 
 /** Badges the user qualifies for but does not have yet. */

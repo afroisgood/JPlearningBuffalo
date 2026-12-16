@@ -52,6 +52,31 @@ const PATHS = {
   plus: <path d="M12 5v14M5 12h14" />,
   snow: <path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" />,
   bolt: <path d="M13 3 5 14h6l-1 7 8-11h-6z" />,
+  sound: (
+    <>
+      <path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" />
+      <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+    </>
+  ),
+  mute: (
+    <>
+      <path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" />
+      <path d="M16 9.5l5 5M21 9.5l-5 5" />
+    </>
+  ),
+  stamp: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="5.5" />
+      <path d="M12 9.5v5M9.5 12h5" />
+    </>
+  ),
+  capsule: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M4 12h16" />
+    </>
+  ),
 };
 
 export default function Icon({ name, size = 22, strokeWidth = 2, className = "" }) {
