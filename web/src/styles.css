@@ -859,3 +859,177 @@ h1 { text-shadow: 2px 2px 0 var(--mustard); }
 .type-input.correct { border-color: var(--teal); background: var(--ok-soft); }
 .type-input.wrong { border-color: var(--accent); background: var(--accent-soft); }
 .type-preview { color: var(--muted); font-size: 1.1rem; padding-left: 0.3rem; }
+
+/* ===== Fun pack: sound toggle, combo, result ticket, stamps, gacha ===== */
+
+.sound-toggle {
+  flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0;
+  background: var(--card); color: var(--ink); border: 2px solid var(--ink); border-radius: 50%;
+  box-shadow: 2px 2px 0 var(--ink); cursor: pointer;
+}
+.sound-toggle:active { transform: translate(2px, 2px); box-shadow: none; }
+.sound-toggle.off { color: var(--muted); background: var(--paper); }
+.lesson-sound { width: 2.1rem; height: 2.1rem; }
+.shop-head-right { display: flex; align-items: center; gap: 0.6rem; }
+
+/* Combo popup and the happy wiggle */
+.feedback { position: relative; }
+.combo-pop {
+  position: absolute; left: 50%; top: -1.1rem; z-index: 2;
+  transform: translate(-50%, -100%);
+  font-family: "Dela Gothic One", sans-serif; font-size: 1.5rem; color: var(--accent);
+  background: var(--mustard); border: 3px solid var(--ink); border-radius: 999px;
+  padding: 0.15rem 1rem; box-shadow: 3px 3px 0 var(--ink); white-space: nowrap;
+  animation: combo-in 0.55s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.combo-n { font-size: 2rem; margin-right: 0.1rem; color: var(--ink); }
+@keyframes combo-in {
+  0% { transform: translate(-50%, -40%) scale(0.3) rotate(-12deg); opacity: 0; }
+  100% { transform: translate(-50%, -100%) scale(1) rotate(-3deg); opacity: 1; }
+}
+.buffalo.wiggle .buffalo-head { animation: wiggle 0.45s ease-in-out 3; transform-origin: 50% 80%; }
+@keyframes wiggle { 0%, 100% { rotate: 0deg; } 25% { rotate: -12deg; } 75% { rotate: 12deg; } }
+
+/* Result ticket (乗車記録) with the stamp that lands on it */
+.result-ticket {
+  position: relative; width: 100%; max-width: 420px; margin: 0.8rem auto 0.4rem; text-align: left;
+  background: #fdf3d8; border: 3px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--ink);
+  background-image: repeating-linear-gradient(135deg, rgb(29 42 74 / 4%) 0 6px, transparent 6px 12px);
+  animation: ticket-in 0.4s ease-out both;
+}
+@keyframes ticket-in { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.rt-top {
+  display: flex; justify-content: space-between; padding: 0.35rem 0.9rem;
+  background: var(--ink); color: var(--mustard); font-weight: 800; font-size: 0.8rem; letter-spacing: 0.12em;
+}
+.rt-station { display: flex; align-items: baseline; gap: 0.4rem; padding: 0.7rem 0.9rem 0; padding-right: 7.5rem; }
+.rt-station strong { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 1.5rem; line-height: 1.2; word-break: break-all; }
+.rt-no { font-weight: 800; color: var(--accent); }
+.rt-eki { font-family: "Noto Sans TC", sans-serif; font-weight: 800; font-size: 1rem; margin-left: 0.3rem; }
+.rt-level { padding: 0 0.9rem 0.5rem; color: var(--muted); font-weight: 700; font-size: 0.85rem; border-bottom: 2px dashed var(--ink); }
+.rt-rows { margin: 0; padding: 0.5rem 0.9rem; display: grid; gap: 0.25rem; }
+.rt-row { display: flex; justify-content: space-between; gap: 1rem; padding-right: 6.5rem; }
+.rt-row dt { color: var(--muted); font-weight: 700; }
+.rt-row dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.rt-row.xp dd { color: var(--accent); }
+.rt-foot {
+  display: flex; justify-content: space-between; padding: 0.35rem 0.9rem;
+  border-top: 2px dashed var(--ink); font-size: 0.75rem; font-weight: 700; color: var(--muted); letter-spacing: 0.06em;
+}
+.rt-stamp {
+  position: absolute; right: 0.6rem; top: 2.6rem; mix-blend-mode: multiply;
+  animation: stamp-slam 0.32s cubic-bezier(.3, 1.4, .5, 1) 0.5s both;
+}
+.rt-station { align-items: flex-start; }
+@keyframes stamp-slam {
+  0% { opacity: 0; scale: 2.6; }
+  70% { opacity: 1; scale: 0.92; }
+  100% { opacity: 0.92; scale: 1; }
+}
+.unit-stamp-note {
+  max-width: 420px; margin: 0.6rem auto; padding: 0.5rem 0.8rem; font-weight: 700;
+  background: var(--card); border: 2px solid var(--ink); border-radius: 6px; box-shadow: 3px 3px 0 var(--teal);
+}
+
+/* Station stamp book */
+.stamp { display: block; overflow: visible; }
+.stamp-book {
+  margin: 1.2rem 0; padding: 0.9rem 1rem 1rem 1.6rem; position: relative;
+  background: #fdf6e3; border: 3px solid var(--ink); border-radius: 6px; box-shadow: 4px 4px 0 var(--ink);
+  background-image: linear-gradient(90deg, var(--accent) 0 0.55rem, var(--ink) 0.55rem 0.7rem, transparent 0.7rem);
+}
+.stamp-book-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.6rem; }
+.stamp-book-head .retro-title { font-size: 1.3rem; }
+.stamp-count { font-weight: 800; background: var(--mustard); border: 2px solid var(--ink); border-radius: 999px; padding: 0.05rem 0.6rem; font-size: 0.85rem; }
+.stamp-page {
+  list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem 0.4rem;
+  perspective: 900px;
+}
+@media (max-width: 480px) { .stamp-page { grid-template-columns: repeat(2, 1fr); } }
+.stamp-page.flip-next { animation: page-next 0.45s ease-out both; transform-origin: left center; }
+.stamp-page.flip-prev { animation: page-prev 0.45s ease-out both; transform-origin: right center; }
+@keyframes page-next { from { transform: rotateY(-70deg); opacity: 0.2; } to { transform: none; opacity: 1; } }
+@keyframes page-prev { from { transform: rotateY(70deg); opacity: 0.2; } to { transform: none; opacity: 1; } }
+.stamp-slot { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; min-width: 0; }
+.stamp-slot .stamp { mix-blend-mode: multiply; }
+.stamp-missing {
+  width: 104px; height: 104px; border-radius: 50%; border: 3px dashed var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted);
+}
+.stamp-missing span { font-family: "Dela Gothic One", sans-serif; font-size: 1.3rem; }
+.stamp-name { font-size: 0.8rem; font-weight: 700; text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stamp-perfect { color: var(--mustard); }
+.stamp-nav { display: flex; justify-content: center; align-items: center; gap: 0.8rem; margin-top: 0.7rem; }
+.stamp-all { margin: 0.7rem 0 0; text-align: center; font-weight: 800; color: var(--accent); }
+.stamp-empty { margin: 0; }
+
+/* Gacha machine */
+.gacha { padding: 1rem; }
+.gacha-stage { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; justify-content: center; }
+.gacha-machine { flex: none; overflow: visible; }
+.gacha-side { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: 0.5rem; }
+.gacha-pitch { margin: 0; font-weight: 700; }
+.gacha-odds { list-style: none; margin: 0; padding: 0; display: flex; gap: 0.8rem; flex-wrap: wrap; font-weight: 700; }
+.gacha-odds li { display: flex; align-items: center; gap: 0.25rem; }
+.gacha-dot { width: 0.8rem; height: 0.8rem; border-radius: 50%; border: 2px solid var(--ink); }
+.gacha-stars-small { color: var(--mustard); -webkit-text-stroke: 0.5px var(--ink); letter-spacing: -0.05em; }
+.gacha-pull { align-self: flex-start; font-size: 1.05rem; }
+.gacha-handle { transform-box: fill-box; transform-origin: center; }
+.phase-turn .gacha-handle { animation: crank 0.9s ease-in-out; }
+@keyframes crank { to { transform: rotate(360deg); } }
+.phase-turn .gacha-inside { animation: rattle 0.18s linear 5; transform-box: fill-box; transform-origin: center; }
+@keyframes rattle { 25% { transform: translate(-1.5px, 1px) rotate(-2deg); } 75% { transform: translate(1.5px, -1px) rotate(2deg); } }
+.gacha-drop { animation: capsule-drop 0.7s cubic-bezier(.3, .9, .4, 1) both; }
+@keyframes capsule-drop {
+  0% { transform: translateY(-14px); opacity: 0; }
+  40% { transform: translateY(10px); opacity: 1; }
+  60% { transform: translateY(2px); }
+  80% { transform: translateY(8px); }
+  100% { transform: translateY(6px); }
+}
+
+.gacha-reveal-backdrop {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem;
+  background: rgb(29 42 74 / 55%); animation: fade-in 0.2s ease-out both;
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.gacha-reveal {
+  position: relative; overflow: hidden; width: min(360px, 100%); padding: 1.2rem 1rem 1rem; text-align: center;
+  background: var(--card); border: 3px solid var(--ink); border-radius: 8px; box-shadow: 5px 5px 0 var(--ink);
+  display: flex; flex-direction: column; align-items: center;
+}
+.gacha-rays {
+  position: absolute; inset: -50%; z-index: 0; opacity: 0;
+  background: repeating-conic-gradient(from 0deg, rgb(232 169 59 / 35%) 0 10deg, transparent 10deg 20deg);
+  animation: rays-in 0.4s ease-out 0.55s both, rays-spin 12s linear 0.55s infinite;
+}
+.rarity-2 .gacha-rays { background: repeating-conic-gradient(from 0deg, rgb(232 169 59 / 55%) 0 10deg, transparent 10deg 20deg); }
+.rarity-3 .gacha-rays { background: repeating-conic-gradient(from 0deg, rgb(210 60 42 / 40%) 0 8deg, rgb(232 169 59 / 50%) 8deg 16deg, transparent 16deg 24deg); }
+@keyframes rays-in { to { opacity: 1; } }
+@keyframes rays-spin { to { rotate: 360deg; } }
+.gacha-reveal > :not(.gacha-rays, .capsule) { position: relative; z-index: 1; }
+.capsule.opening { position: absolute; top: 3.5rem; left: 50%; margin-left: -60px; z-index: 2; pointer-events: none; overflow: visible; }
+.capsule.opening .capsule-top { animation: lid-off 0.5s ease-in 0.35s both; transform-box: fill-box; transform-origin: 0% 100%; }
+.capsule.opening .capsule-bottom { animation: base-off 0.5s ease-in 0.35s both; }
+.capsule.opening { animation: capsule-shake 0.3s ease-in-out both; }
+@keyframes capsule-shake { 0%, 100% { rotate: 0deg; } 30% { rotate: -10deg; } 70% { rotate: 10deg; } }
+@keyframes lid-off { to { transform: translate(-30px, -60px) rotate(-70deg); opacity: 0; } }
+@keyframes base-off { to { transform: translateY(60px); opacity: 0; } }
+.gacha-prize { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; animation: prize-in 0.45s cubic-bezier(.2, 1.5, .4, 1) 0.55s both; }
+@keyframes prize-in { from { scale: 0.2; opacity: 0; } to { scale: 1; opacity: 1; } }
+.gacha-stars { font-size: 1.6rem; color: var(--mustard); -webkit-text-stroke: 1.5px var(--ink); letter-spacing: 0.1em; }
+.gacha-name { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 1.4rem; }
+.gacha-new { font-weight: 800; color: var(--accent); }
+.gacha-actions { display: flex; gap: 0.6rem; margin-top: 0.9rem; }
+
+.gacha-outfit { position: relative; }
+.gacha-outfit.unknown svg { filter: brightness(0); opacity: 0.22; }
+.outfit-stars { position: absolute; top: 0.35rem; right: 0.5rem; font-size: 0.8rem; color: var(--mustard); -webkit-text-stroke: 0.5px var(--ink); }
+.outfit-stars.r3 { color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .combo-pop, .result-ticket, .rt-stamp, .stamp-page, .gacha-drop, .gacha-prize, .gacha-rays,
+  .capsule.opening, .capsule.opening .capsule-top, .capsule.opening .capsule-bottom,
+  .phase-turn .gacha-handle, .phase-turn .gacha-inside, .buffalo.wiggle .buffalo-head { animation-duration: 0.01s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
+  .capsule.opening { display: none; }
+}

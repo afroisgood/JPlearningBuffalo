@@ -63,7 +63,12 @@
 - **排行榜**：先取暱稱（1–12 字）和頭像底色才會加入，不顯示 Google 名稱和 Email。分「本週」（週一 00:00 台灣時間重新計算）和「累積」。
 - **骨頭**：第一次過關 +3（全對再 +2）、重玩 +1、錯題本練完一輪 +1、達成每日目標 +5、每個徽章 +10～100。
 - **商店**：連勝保護 20（最多 2 個，漏掉一天自動用掉）、愛心補充 15（最多 3 個，愛心用完時補滿繼續）、雙倍經驗卡 25（15 分鐘）、巴福柔服裝 30～120（帽子和配件各穿一件，排行榜頭像也會顯示）。
-- **徽章**：15 個，例如第一關、完美過關、單元完成、連續 3/7/30 天、累積 XP、百張單字卡、錯題剋星、筆記收藏家。
+- **扭蛋機（ガチャガチャ）**：商店裡每轉一次 20 根骨頭，抽出扭蛋限定服裝。機率：★ 60%（櫻花髮夾、狸貓的葉子、點點領巾）、★★ 30%（麦わら帽子、鈴鐺項圈）、★★★ 10%（駅長帽）。抽到新的會直接穿上；抽到已經有的換回 8 根骨頭。
+- **駅スタンプ帳**：每個單元是一站，三關都過就蓋到那一站的印章（站名、L 編號、日期）。印章帳在「我的」頁面，每頁 6 枚，可以翻頁。三關都全對的站名旁有 ★。
+- **過關車票**：結算畫面是一張「乗車記録」車票，列出經驗值、骨頭、正確率、最高連續答對、連續學習天數，最後「啪」地蓋上站名印章（全對蓋「全問正解」）。
+- **連續答對**：連對 3 題、之後每 5 題跳出「3連続！」，巴福柔跟著搖頭擺動。
+- **音效與震動**：答對「叮」、答錯「咚」、連續答對、蓋章、過關時的發車鈴、扭蛋轉動和開蛋，全部用 Web Audio 即時合成，不需要音檔。關卡上方和商店有一鍵靜音（存在瀏覽器）。答錯時手機輕微震動（Android 有效，iPhone Safari 不支援震動）。
+- **徽章**：16 個，例如第一關、完美過關、單元完成、連續 3/7/30 天、累積 XP、百張單字卡、錯題剋星、筆記收藏家、全線制霸（至少 3 站，每站都蓋到印章）。
 - **限制**：經驗值和骨頭由網頁直接寫入自己的資料，懂程式的成員可以改自己的分數；家人／學生使用可以接受，若要防作弊需改由 Cloud Functions 計分。
 
 ## 4. 資料結構（Firestore 草案）
@@ -71,7 +76,7 @@
 ```
 config/allowlist            { emails: [...], admins: [...], dailyLimit: 10 }
 users/{uid}                 { streak, lastStudyDate, dailyGoal, xp, xpDay, xpToday,
-                              xpWeekKey, xpWeek, lessons: { [noteId]: { [level]: { done, perfect, count } } },
+                              xpWeekKey, xpWeek, lessons: { [noteId]: { [level]: { done, perfect, count, at } } },
                               bones, inventory: { streakFreeze, heartRefill }, doubleXpUntil, owned, outfit: { hat, acc },
                               nickname, avatarColor, badges: { [id]: date }, stats, freezeUsed }
 leaderboard/{uid}           { nickname, avatarColor, outfit, xp, xpWeek, xpWeekKey, streak, lastStudyDate }

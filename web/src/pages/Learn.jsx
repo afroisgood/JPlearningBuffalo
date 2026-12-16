@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth.jsx";
 import { useUserDoc } from "../lib/userdoc.jsx";
 import { ensureCards, loadToday } from "../lib/cards.js";
 import { buildPool, unitLevels } from "../lib/lessons.js";
+import { stampContext, stationStamps } from "../lib/stamps.js";
 import { checkBadges, levelDone, levelPerfect, setDailyGoal } from "../lib/game.js";
 import { doubleXpActive, newBadges } from "../lib/economy.js";
 import { useCountdown } from "./Shop.jsx";
@@ -258,9 +259,11 @@ export default function Learn() {
 
   // Badges that depend on the notes (e.g. 5 analyzed notes).
   const notesDone = (notes ?? []).filter((n) => n.status === "done").length;
+  const { stationsTotal, stationsDone } = useMemo(() => stampContext(stationStamps(notes ?? [], userDoc)), [notes, userDoc]);
   useEffect(() => {
-    if (userDoc && newBadges(userDoc, { notesDone }).length) checkBadges(user.uid, { notesDone }).catch(() => {});
-  }, [notesDone, userDoc, user.uid]);
+    const ctx = { notesDone, stationsTotal, stationsDone };
+    if (userDoc && newBadges(userDoc, ctx).length) checkBadges(user.uid, ctx).catch(() => {});
+  }, [notesDone, stationsTotal, stationsDone, userDoc, user.uid]);
 
   // The first unfinished level along the path.
   let current = null;

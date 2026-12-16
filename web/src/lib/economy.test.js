@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyEarn, buyUpdate, cleanNickname, freezeUpdate, lessonBones, newBadges } from "./economy.js";
+import {
+  applyEarn, BADGES, buyUpdate, cleanNickname, freezeUpdate, GACHA_ODDS, GACHA_OUTFITS, GACHA_PRICE, GACHA_REFUND,
+  gachaDraw, gachaUpdate, lessonBones, newBadges, OUTFITS,
+} from "./economy.js";
 
 const D = "2026-12-16";
 
@@ -78,4 +81,43 @@ test("nicknames", () => {
   assert.equal(cleanNickname("   "), null);
   assert.equal(cleanNickname("一二三四五六七八九十一二"), "一二三四五六七八九十一二");
   assert.equal(cleanNickname("一二三四五六七八九十一二三"), null);
+});
+
+test("gacha odds pick a rarity, then an item of that rarity", () => {
+  const seq = (...xs) => () => xs.shift();
+  assert.equal(gachaDraw(seq(0.05, 0)).id, "stationCap"); // under 10%: three stars
+  assert.equal(gachaDraw(seq(0.2, 0)).rarity, 2);
+  assert.equal(gachaDraw(seq(0.2, 0.99)).rarity, 2);
+  assert.equal(gachaDraw(seq(0.5, 0)).rarity, 1);
+  assert.equal(gachaDraw(seq(0.99, 0.99)).rarity, 1);
+  assert.equal(Object.values(GACHA_ODDS).reduce((a, b) => a + b, 0).toFixed(6), "1.000000");
+  // Every gacha item has art and is not sold in the shop.
+  for (const o of GACHA_OUTFITS) assert.ok(!OUTFITS.some((s) => s.id === o.id), o.id);
+});
+
+test("a gacha pull costs bones, adds and wears new items, refunds repeats", () => {
+  const rng = () => 0.05; // always the station master's cap
+  assert.match(gachaUpdate({ bones: GACHA_PRICE - 1 }, rng).error, /骨頭不夠/);
+
+  const first = gachaUpdate({ bones: 50, outfit: { acc: "bowtie" } }, rng);
+  assert.equal(first.item.id, "stationCap");
+  assert.equal(first.repeat, false);
+  assert.equal(first.update.bones, 50 - GACHA_PRICE);
+  assert.deepEqual(first.update.owned, { stationCap: true });
+  assert.deepEqual(first.update.outfit, { acc: "bowtie", hat: "stationCap" });
+  assert.equal(first.update.stats.gacha, 1);
+
+  const again = gachaUpdate({ bones: 50, owned: { stationCap: true }, outfit: { hat: null } }, rng);
+  assert.equal(again.repeat, true);
+  assert.equal(again.update.bones, 50 - GACHA_PRICE + GACHA_REFUND);
+  assert.equal(again.update.owned, undefined);
+  assert.equal(again.update.outfit, undefined);
+});
+
+test("the all-stations badge needs at least three stations, all stamped", () => {
+  const badge = BADGES.find((b) => b.id === "allStations");
+  assert.equal(badge.test({}, { stationsTotal: 2, stationsDone: 2 }), false);
+  assert.equal(badge.test({}, { stationsTotal: 3, stationsDone: 2 }), false);
+  assert.equal(badge.test({}, { stationsTotal: 3, stationsDone: 3 }), true);
+  assert.equal(badge.test({}, {}), false);
 });
