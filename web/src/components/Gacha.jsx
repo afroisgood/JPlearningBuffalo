@@ -5,9 +5,10 @@ import { useEffect, useRef, useState } from "react";
 import Buffalo, { OutfitIcon } from "./Buffalo.jsx";
 import { GACHA_ODDS, GACHA_PRICE, GACHA_REFUND } from "../lib/economy.js";
 import { play } from "../lib/sound.js";
+import Icon, { Bones } from "./Icon.jsx";
 
 export const CAPSULE = { 1: "#2a8c82", 2: "#e8a93b", 3: "#d23c2a" };
-const stars = (n) => "★".repeat(n);
+const stars = (n) => Array.from({ length: n }, (_, i) => <Icon key={i} name="star" size={9} />);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const QUICK = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
@@ -88,14 +89,14 @@ function Reveal({ result, outfit, onAgain, onClose, canAgain }) {
           )}
           <strong className="gacha-name">{item.name}</strong>
           {repeat ? (
-            <span className="muted small">已經有了，換回 {GACHA_REFUND} 根骨頭 🦴</span>
+            <span className="muted small">已經有了，換回 {GACHA_REFUND} 根骨頭</span>
           ) : (
             <span className="gacha-new">NEW! 巴福柔已經穿上了</span>
           )}
         </div>
         <div className="gacha-actions">
           <button className="button" onClick={onClose}>好</button>
-          <button className="button primary" onClick={onAgain} disabled={!canAgain}>再轉一次 🦴 {GACHA_PRICE}</button>
+          <button className="button primary" onClick={onAgain} disabled={!canAgain}>再轉一次 <Bones>{GACHA_PRICE}</Bones></button>
         </div>
       </div>
     </div>
@@ -163,7 +164,7 @@ export default function Gacha({ bones, outfit, pull }) {
             disabled={busy || bones < GACHA_PRICE}
             data-testid="gacha-pull"
           >
-            {busy ? "轉動中…" : `轉一次 🦴 ${GACHA_PRICE}`}
+            {busy ? "轉動中…" : <>轉一次 <Bones>{GACHA_PRICE}</Bones></>}
           </button>
           {error && <p className="error small" role="status">{error}</p>}
         </div>

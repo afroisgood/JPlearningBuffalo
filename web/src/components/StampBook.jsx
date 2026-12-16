@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import Stamp from "./Stamp.jsx";
+import Icon from "./Icon.jsx";
 import { stampInk, stampTilt } from "../lib/stamps.js";
 
 const PER_PAGE = 6;
@@ -43,7 +44,7 @@ export default function StampBook({ stamps }) {
                     <small>未到站</small>
                   </div>
                 )}
-                <span className="stamp-name">{s.title}{s.perfect && <span className="stamp-perfect" title="三關都全對"> ★</span>}</span>
+                <span className="stamp-name">{s.title}{s.perfect && <span className="stamp-perfect" title="三關都全對"><Icon name="star" size={9} label="三關都全對" /></span>}</span>
               </li>
             ))}
           </ol>
@@ -54,7 +55,7 @@ export default function StampBook({ stamps }) {
               <button className="button small" onClick={() => go(1)} disabled={page === pages - 1} aria-label="下一頁">▶</button>
             </nav>
           )}
-          {all && <p className="stamp-all">全線制霸！所有車站都蓋到章了 🎉</p>}
+          {all && <p className="stamp-all">全線制霸！所有車站都蓋到章了</p>}
         </>
       )}
     </section>

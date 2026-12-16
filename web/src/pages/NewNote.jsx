@@ -6,6 +6,7 @@ import { db, storage } from "../lib/firebase.js";
 import { useAuth } from "../lib/auth.jsx";
 import { resizeImage } from "../lib/image.js";
 import { todayKey } from "../lib/dates.js";
+import Icon from "../components/Icon.jsx";
 import { DEFAULT_DAILY_LIMIT, MAX_IMAGES, MAX_TEXT_CHARS } from "../lib/constants.js";
 
 export default function NewNote() {
@@ -171,10 +172,10 @@ export default function NewNote() {
       <>
       <div className="upload-actions">
         <button className="button big" onClick={() => cameraInput.current.click()} disabled={!!busy}>
-          📷 拍照
+          <Icon name="camera" size={22} /> 拍照
         </button>
         <button className="button big" onClick={() => galleryInput.current.click()} disabled={!!busy}>
-          🖼️ 從相簿選擇
+          <Icon name="image" size={20} /> 從相簿選擇
         </button>
         <input
           ref={cameraInput}
@@ -212,7 +213,7 @@ export default function NewNote() {
               <span className="preview-index">{i + 1}</span>
               <div className="preview-tools">
                 <button onClick={() => move(i, -1)} disabled={i === 0 || !!busy} aria-label="往前移">←</button>
-                <button onClick={() => remove(i)} disabled={!!busy} aria-label="移除">✕</button>
+                <button onClick={() => remove(i)} disabled={!!busy} aria-label="移除"><Icon name="close" size={14} /></button>
                 <button onClick={() => move(i, 1)} disabled={i === files.length - 1 || !!busy} aria-label="往後移">→</button>
               </div>
             </li>

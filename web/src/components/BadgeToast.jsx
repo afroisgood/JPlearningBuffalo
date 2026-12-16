@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useUserDoc } from "../lib/userdoc.jsx";
 import { BADGES } from "../lib/economy.js";
+import { Bones, Medal } from "./Icon.jsx";
 
 /**
  * Pops up when a new badge arrives in the user document. Lessons show their
@@ -33,10 +34,10 @@ export default function BadgeToast({ quiet }) {
   if (!b) return null;
   return (
     <div className="toast" role="status" onClick={() => setShown((s) => s.slice(1))}>
-      <span className="toast-icon">{b.icon}</span>
+      <Medal icon={b.icon} tier={b.tier} size={44} />
       <span>
         <strong>獲得徽章「{b.name}」</strong>
-        <span className="small">{b.desc}　+{b.bones} 🦴</span>
+        <span className="small">{b.desc}　<Bones>+{b.bones}</Bones></span>
       </span>
     </div>
   );

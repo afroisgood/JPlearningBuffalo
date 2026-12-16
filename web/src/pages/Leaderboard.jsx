@@ -5,8 +5,8 @@ import { loadLeaderboard } from "../lib/game.js";
 import { currentStreak, weekKey } from "../lib/xp.js";
 import Buffalo, { BuffaloSays } from "../components/Buffalo.jsx";
 import ProfileForm from "../components/ProfileForm.jsx";
+import Icon from "../components/Icon.jsx";
 
-const MEDAL = ["🥇", "🥈", "🥉"];
 
 export default function Leaderboard() {
   const { user } = useAuth();
@@ -57,14 +57,14 @@ export default function Leaderboard() {
       <ol className="ranking">
         {list.map((r, i) => (
           <li key={r.uid} className={r.uid === user.uid ? "me" : ""}>
-            <span className="rank">{MEDAL[i] ?? i + 1}</span>
+            <span className={`rank ${i < 3 ? `top top-${i + 1}` : ""}`}>{i + 1}</span>
             <Buffalo size={44} bg={r.avatarColor} outfit={r.outfit ?? null} />
             <span className="rank-name">
               <span>
                 {r.nickname}
                 {r.uid === user.uid && <span className="muted small">（你）</span>}
               </span>
-              <span className="muted small">🔥 {currentStreak(r)} 天</span>
+              <span className="muted small rank-streak"><Icon name="flame" size={10} className="ic-flame" /> {currentStreak(r)} 天</span>
             </span>
             <strong className="rank-xp">{r.score} XP</strong>
           </li>

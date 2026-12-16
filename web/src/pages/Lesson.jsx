@@ -28,6 +28,7 @@ import { normalizeJa } from "../lib/ruby.js";
 import { isTypedCorrect, romajiToHiragana } from "../lib/kana.js";
 import { Ruby } from "../components/Furigana.jsx";
 import Buffalo, { buffaloLine } from "../components/Buffalo.jsx";
+import Icon, { Bones, Medal } from "../components/Icon.jsx";
 import Stamp from "../components/Stamp.jsx";
 import SoundToggle from "../components/SoundToggle.jsx";
 import { buzz, play } from "../lib/sound.js";
@@ -179,7 +180,7 @@ function Hearts({ left }) {
   return (
     <div className="hearts" aria-label={`剩下 ${left} 顆愛心`}>
       {Array.from({ length: HEARTS }, (_, i) => (
-        <span key={i} className={i < left ? "heart" : "heart lost"}>❤</span>
+        <Icon key={i} name="heart" size={18} className={i < left ? "heart" : "heart lost"} />
       ))}
     </div>
   );
@@ -194,11 +195,14 @@ function Feedback({ q, checked, line, onNext }) {
         </div>
       )}
       <div className="feedback-inner">
-        <Buffalo
-          mood={checked.correct ? (checked.combo ? "cheer" : "happy") : "sad"}
-          size={64}
-          className={checked.combo ? "wiggle" : ""}
-        />
+        <span className="portrait">
+          <Buffalo
+            mood={checked.correct ? (checked.combo ? "cheer" : "happy") : "sad"}
+            size={58}
+            bg="none"
+            className={checked.combo ? "wiggle" : ""}
+          />
+        </span>
         <div className="feedback-text">
           <strong>{checked.correct ? line : "正確答案："}</strong>
           {!checked.correct && q.kind !== "match" && (
@@ -256,17 +260,17 @@ function ResultScreen({ mode, outcome, onRetry, station }) {
         <div className="rt-level">{practice ? "復習列車" : `${station.levelTitle}の段`}</div>
         <dl className="rt-rows">
           <div className="rt-row xp">
-            <dt>經驗值{result?.doubled ? " ⚡×2" : ""}</dt>
+            <dt>經驗值{result?.doubled && <span className="rt-double"><Icon name="bolt" size={10} />×2</span>}</dt>
             <dd>+{result ? result.gainedXp : outcome.xp} XP</dd>
           </div>
           {result?.gainedBones > 0 && (
-            <div className="rt-row bones"><dt>骨頭</dt><dd>+{result.gainedBones} 🦴</dd></div>
+            <div className="rt-row bones"><dt>骨頭</dt><dd><Bones>+{result.gainedBones}</Bones></dd></div>
           )}
           <div className="rt-row acc">
             <dt>正確率</dt><dd>{total ? Math.round((correctFirst / total) * 100) : 100}%</dd>
           </div>
           {bestCombo >= 2 && <div className="rt-row combo"><dt>最高連續答對</dt><dd>{bestCombo} 題</dd></div>}
-          {result && <div className="rt-row streak"><dt>連續學習</dt><dd>🔥 {result.streak} 天</dd></div>}
+          {result && <div className="rt-row streak"><dt>連續學習</dt><dd>{result.streak} 天</dd></div>}
         </dl>
         <div className="rt-foot">
           <span>{today.replaceAll("-", ".")}</span>
@@ -286,7 +290,7 @@ function ResultScreen({ mode, outcome, onRetry, station }) {
 
       {result?.finishedUnit && (
         <p className="unit-stamp-note" data-testid="unit-stamp-note">
-          🎉 L{station.no}「{title}」全線完成！印章收進了<Link to="/me">駅スタンプ帳</Link>
+          L{station.no}「{title}」全線完成！印章收進了<Link to="/me">駅スタンプ帳</Link>
         </p>
       )}
       {practice && <p>移出錯題本 {cleared} 題（連續答對 2 次就會移出）</p>}
@@ -294,15 +298,15 @@ function ResultScreen({ mode, outcome, onRetry, station }) {
         <div className="goal-progress">
           <div className="muted small">今日目標 {Math.min(result.after, result.goal)} / {result.goal} XP</div>
           <div className="meter"><div style={{ width: `${Math.min(100, (result.after / result.goal) * 100)}%` }} /></div>
-          {reachedGoal && <p className="goal-reached">🎉 達成今天的目標了！（+{BONES.goal} 🦴）</p>}
+          {reachedGoal && <p className="goal-reached">達成今天的目標了！<Bones>+{BONES.goal}</Bones></p>}
         </div>
       )}
       {result?.newBadges?.length > 0 && (
         <div className="new-badges">
           {result.newBadges.map((b) => (
             <div key={b.id} className="new-badge">
-              <span className="new-badge-icon">{b.icon}</span>
-              <span>獲得徽章「{b.name}」<span className="muted small">（+{b.bones} 🦴）</span></span>
+              <Medal icon={b.icon} tier={b.tier} size={40} />
+              <span>獲得徽章「{b.name}」<Bones>+{b.bones}</Bones></span>
             </div>
           ))}
         </div>
@@ -499,7 +503,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, station, onR
                 }
               }}
             >
-              💖 使用愛心補充繼續（還有 {userDoc.inventory.heartRefill} 個）
+              <Icon name="heart" size={18} /> 使用愛心補充繼續（還有 {userDoc.inventory.heartRefill} 個）
             </button>
           )}
           <button className="button primary block lesson-action" onClick={onRestart}>再挑戰一次</button>
@@ -512,7 +516,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, station, onR
   return (
     <div className="lesson" data-question-kind={q.kind}>
       <div className="lesson-top">
-        <button className="lesson-close" onClick={leave} aria-label="離開">✕</button>
+        <button className="lesson-close" onClick={leave} aria-label="離開"><Icon name="close" size={14} /></button>
         <div className="progress lesson-progress">
           <div style={{ width: `${(solved / total) * 100}%` }} />
         </div>
