@@ -292,8 +292,8 @@ export default function Learn() {
       {units.length === 0 ? (
         <div className="empty">
           <p>還沒有任何單元。</p>
-          <p className="muted">拍一張日文筆記上傳，巴福柔會把它變成一個可以闖關的單元。</p>
-          <Link to="/new" className="button primary">上傳第一份筆記</Link>
+          <p className="muted">拍一張日文筆記，或直接打字輸入，巴福柔會把它變成一個可以闖關的單元。</p>
+          <Link to="/new" className="button primary">新增第一份筆記</Link>
         </div>
       ) : (
         <div className="path">
@@ -302,7 +302,7 @@ export default function Learn() {
           ))}
           <section className="unit unit-next">
             <Link to="/new" className="node add" aria-label="新增筆記"><Icon name="plus" size={26} strokeWidth={2.5} /></Link>
-            <span className="node-label">上傳新筆記，延伸下一段路線</span>
+            <span className="node-label">新增筆記，延伸下一段路線</span>
           </section>
         </div>
       )}

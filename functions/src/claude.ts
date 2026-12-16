@@ -48,17 +48,23 @@ export function describeError(err: unknown): string {
   return `分析時發生錯誤：${detail.slice(0, 300)}`;
 }
 
-export type Analyzer = (images: NoteImage[], title?: string) => Promise<AnalyzeResult>;
+/** What a note holds: photos, or text the user typed (then images is empty). */
+export interface NoteInput {
+  images: NoteImage[];
+  text?: string;
+}
+
+export type Analyzer = (input: NoteInput, title?: string) => Promise<AnalyzeResult>;
 
 export function createClaudeAnalyzer(apiKey: string): Analyzer {
   const client = new Anthropic({ apiKey });
 
-  return async (images, title) => {
+  return async ({ images, text }, title) => {
     const content: Anthropic.Beta.BetaContentBlockParam[] = images.map((img) => ({
       type: "image",
       source: { type: "base64", media_type: img.mediaType, data: img.base64 },
     }));
-    content.push({ type: "text", text: userText(images.length, title) });
+    content.push({ type: "text", text: userText({ imageCount: images.length, text }, title) });
 
     const message = await client.beta.messages
       .stream({
@@ -76,20 +82,24 @@ export function createClaudeAnalyzer(apiKey: string): Analyzer {
       .finalMessage();
 
     if (message.stop_reason === "refusal") {
-      throw new AnalysisError("AI 拒絕分析這些照片，請確認照片內容是學習筆記。");
+      throw new AnalysisError(
+        text ? "AI 拒絕分析這段文字，請確認內容是學習筆記。" : "AI 拒絕分析這些照片，請確認照片內容是學習筆記。",
+      );
     }
     if (message.stop_reason === "max_tokens") {
-      throw new AnalysisError("筆記內容太長，分析被截斷。請減少照片張數後重試。");
+      throw new AnalysisError(
+        text ? "筆記內容太長，分析被截斷。請分成幾篇較短的筆記。" : "筆記內容太長，分析被截斷。請減少照片張數後重試。",
+      );
     }
 
-    const text = message.content
+    const reply = message.content
       .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
       .map((b) => b.text)
       .join("");
 
     let parsed: unknown;
     try {
-      parsed = JSON.parse(text);
+      parsed = JSON.parse(reply);
     } catch {
       throw new AnalysisError("AI 回傳的格式有誤，請重試。");
     }

@@ -1,7 +1,7 @@
 import type { Analyzer } from "./claude.js";
 
 /** Canned result for local emulator runs (FAKE_CLAUDE=1); never used in production. */
-export const fakeAnalyzer: Analyzer = async (images) => {
+export const fakeAnalyzer: Analyzer = async ({ images, text }) => {
   await new Promise((r) => setTimeout(r, 1500));
   return {
     model: "fake",
@@ -11,7 +11,7 @@ export const fakeAnalyzer: Analyzer = async (images) => {
       title: "〜てしまう 的用法（測試資料）",
       jlptLevels: ["N4"],
       warnings: images.length > 1 ? [] : ["這是模擬器的測試結果，不是真正的分析。"],
-      transcript: `--- 第1張 ---\nてしまう\n宿題を忘れてしまった\n(共 ${images.length} 張)`,
+      transcript: text ? "" : `--- 第1張 ---\nてしまう\n宿題を忘れてしまった\n(共 ${images.length} 張)`,
       sections: [
         {
           heading: "〜てしまう",

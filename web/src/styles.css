@@ -830,3 +830,20 @@ h1 { text-shadow: 2px 2px 0 var(--mustard); }
 .level-N4 { background: #4f86a8; }
 .tag { background: var(--ink); }
 .bone-balance { background: var(--mustard); border: 2px solid var(--ink); }
+
+/* New note: photo or typed */
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 1rem; border: 2px solid var(--ink); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.mode-tab { padding: 0.7rem; border: 0; background: var(--card); font: inherit; font-weight: 700; color: var(--muted); cursor: pointer; }
+.mode-tab + .mode-tab { border-left: 2px solid var(--ink); }
+.mode-tab.active { background: var(--ink); color: var(--mustard); }
+.note-text { margin-top: 0; }
+.note-text textarea {
+  width: 100%; min-height: 15rem; padding: 0.8rem 0.9rem; resize: vertical; font: inherit; font-size: 1rem; line-height: 1.8;
+  color: var(--ink); border: 2px solid var(--ink); border-radius: var(--radius); box-shadow: var(--shadow);
+  background: var(--card) repeating-linear-gradient(transparent 0 calc(1.8em - 1px), var(--line) calc(1.8em - 1px) 1.8em);
+  background-position: 0 0.8rem; background-attachment: local;
+}
+.note-text textarea:focus { outline: 2px solid var(--mustard); outline-offset: 2px; }
+.char-count { align-self: flex-end; }
+.thumb-text { display: grid; place-items: center; background: var(--mustard); color: var(--ink); }
+.typed-note { margin-bottom: 1rem; }
