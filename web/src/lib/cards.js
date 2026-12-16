@@ -1,17 +1,15 @@
 import {
   collection,
   doc,
-  getDoc,
   getDocs,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
 import { db } from "./firebase.js";
-import { addDays, dayKey, dayStart, nextStreak, schedule } from "./srs.js";
+import { addDays, dayKey, dayStart, schedule } from "./srs.js";
 
 export const NEW_CARDS_PER_DAY = 20;
 
@@ -84,11 +82,14 @@ export async function ensureCards(uid, note) {
   }
 }
 
-/** Deletes a note together with its flashcards. */
+/** Deletes a note together with its flashcards and mistake-book entries. */
 export async function deleteNoteWithCards(uid, noteId) {
-  const snap = await getDocs(query(cardsCol(uid), where("noteId", "==", noteId)));
+  const [cards, mistakes] = await Promise.all([
+    getDocs(query(cardsCol(uid), where("noteId", "==", noteId))),
+    getDocs(query(collection(db, "users", uid, "mistakes"), where("noteId", "==", noteId))),
+  ]);
   const batch = writeBatch(db);
-  snap.docs.forEach((d) => batch.delete(d.ref));
+  [...cards.docs, ...mistakes.docs].forEach((d) => batch.delete(d.ref));
   batch.delete(doc(db, "users", uid, "notes", noteId));
   await batch.commit();
 }
@@ -131,22 +132,4 @@ export async function answerCard(uid, card, rating) {
   if (card.state === "new") update.introducedOn = today;
   await updateDoc(doc(cardsCol(uid), card.id), update);
   return { ...card, ...next, introducedOn: update.introducedOn ?? card.introducedOn };
-}
-
-/** Records that the user studied today and returns the streak. */
-export async function recordStudyDay(uid) {
-  const ref = doc(db, "users", uid);
-  const snap = await getDoc(ref);
-  const today = dayKey();
-  const streak = nextStreak(snap.get("lastStudyDate"), snap.get("streak") ?? 0, today);
-  await setDoc(ref, { lastStudyDate: today, streak }, { merge: true });
-  return streak;
-}
-
-/** The streak to show: zero once a day has been missed. */
-export function currentStreak(userDoc) {
-  const last = userDoc?.lastStudyDate;
-  if (!last) return 0;
-  const today = dayKey();
-  return last === today || last === addDays(today, -1) ? userDoc.streak ?? 0 : 0;
 }

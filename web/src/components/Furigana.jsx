@@ -1,7 +1,9 @@
 // Renders text that marks readings as ｜漢字《かんじ》 with <ruby> elements.
 // Built from React elements (never innerHTML), so note text cannot inject markup.
 
-const RUBY = /｜([^｜《》\n]+)《([^《》\n]+)》/g;
+import { RUBY, stripRuby } from "../lib/ruby.js";
+
+export { stripRuby };
 
 export function Ruby({ text }) {
   if (!text) return null;
@@ -59,7 +61,3 @@ export function RubyBlock({ text }) {
   return <div className="ruby-block">{blocks}</div>;
 }
 
-/** Removes the reading marks, e.g. for plain-text answers. */
-export function stripRuby(text) {
-  return (text ?? "").replace(RUBY, "$1");
-}

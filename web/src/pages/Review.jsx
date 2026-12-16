@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../lib/auth.jsx";
-import { answerCard, loadToday, recordStudyDay } from "../lib/cards.js";
+import { answerCard, loadToday } from "../lib/cards.js";
+import { earnXp } from "../lib/game.js";
+import { XP } from "../lib/xp.js";
 import { intervalLabel, RATINGS } from "../lib/srs.js";
 import { Ruby } from "../components/Furigana.jsx";
+import Buffalo from "../components/Buffalo.jsx";
 
 const RATING_LABEL = { again: "忘記", hard: "困難", good: "記得", easy: "簡單" };
 // A forgotten card comes back after this many other cards.
@@ -52,6 +55,7 @@ export default function Review() {
   const [done, setDone] = useState(0);
   const [total, setTotal] = useState(0);
   const [streak, setStreak] = useState(null);
+  const [answered, setAnswered] = useState(0);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -74,7 +78,8 @@ export default function Review() {
       setError("");
       try {
         const updated = await answerCard(user.uid, card, rating);
-        if (streak === null) setStreak(await recordStudyDay(user.uid));
+        const { streak: s } = await earnXp(user.uid, XP.card);
+        setStreak(s);
         setQueue((q) => {
           const rest = q.slice(1);
           if (rating !== "again") return rest;
@@ -82,6 +87,7 @@ export default function Review() {
           return [...rest.slice(0, at), updated, ...rest.slice(at)];
         });
         if (rating !== "again") setDone((n) => n + 1);
+        setAnswered((n) => n + 1);
         setRevealed(false);
       } catch {
         setError("儲存失敗，請檢查網路後再按一次。");
@@ -89,7 +95,7 @@ export default function Review() {
         setSaving(false);
       }
     },
-    [card, saving, streak, user.uid],
+    [card, saving, user.uid],
   );
 
   // Keyboard: space shows the answer, 1–4 rate it.
@@ -113,10 +119,10 @@ export default function Review() {
   if (total === 0) {
     return (
       <div className="empty">
-        <p className="big-emoji">🎉</p>
+        <Buffalo mood="happy" size={120} />
         <p>今天沒有要複習的單字卡。</p>
         <p className="muted">上傳新的筆記，分析完成後單字和文法會自動加入。</p>
-        <Link to="/" className="button">回到首頁</Link>
+        <Link to="/" className="button">回到學習路線</Link>
       </div>
     );
   }
@@ -124,11 +130,12 @@ export default function Review() {
   if (!card) {
     return (
       <div className="empty">
-        <p className="big-emoji">✅</p>
+        <Buffalo mood="cheer" size={140} />
         <h2>今天的複習完成了！</h2>
         <p>複習了 {done} 張卡片{streak ? `，已連續學習 ${streak} 天` : ""}。</p>
+        <p className="xp-gain">+{answered * XP.card} XP</p>
         <div className="row-buttons">
-          <Link to="/" className="button primary">回到首頁</Link>
+          <Link to="/" className="button primary">回到學習路線</Link>
           <Link to="/cards" className="button">查看單字卡</Link>
         </div>
       </div>
@@ -138,7 +145,7 @@ export default function Review() {
   return (
     <div className="review">
       <div className="review-head">
-        <Link to="/" className="back">← 首頁</Link>
+        <Link to="/" className="back">← 學習</Link>
         <span className="muted small">{done} / {total}</span>
       </div>
       <div className="progress"><div style={{ width: `${(done / total) * 100}%` }} /></div>

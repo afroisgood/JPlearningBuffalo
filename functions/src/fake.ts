@@ -34,6 +34,9 @@ export const fakeAnalyzer: Analyzer = async (images) => {
       vocab: [
         { word: "宿題", reading: "しゅくだい", meaning: "作業", partOfSpeech: "名詞", jlpt: "N5" },
         { word: "忘れる", reading: "わすれる", meaning: "忘記", partOfSpeech: "動詞(二類)", jlpt: "N5" },
+        { word: "財布", reading: "さいふ", meaning: "錢包", partOfSpeech: "名詞", jlpt: "N5" },
+        { word: "全部", reading: "ぜんぶ", meaning: "全部；所有", partOfSpeech: "名詞・副詞", jlpt: "N5" },
+        { word: "なくす", reading: "なくす", meaning: "弄丟", partOfSpeech: "動詞(一類)", jlpt: "N4" },
       ],
       corrections: [
         { original: "忘れてしまた", corrected: "忘れてしまった", explanation: "過去式要有促音「っ」。" },
@@ -45,6 +48,27 @@ export const fakeAnalyzer: Analyzer = async (images) => {
           choices: ["なくしてしまった", "なくしてしまう", "なくしてしまって", "なくしまった"],
           answer: "なくしてしまった",
           explanation: "已經發生的遺憾用過去式「〜てしまった」。",
+        },
+        {
+          type: "fill",
+          prompt: "ケーキを｜全部《ぜんぶ》｜食《た》べて＿＿。",
+          choices: ["しまった", "おいた", "みた", "いった"],
+          answer: "しまった",
+          explanation: "全部吃完了 → 〜てしまった。",
+        },
+        {
+          type: "reorder",
+          prompt: "排出「我把作業忘了。」",
+          choices: ["｜忘《わす》れて", "｜宿題《しゅくだい》を", "しまった"],
+          answer: "｜宿題《しゅくだい》を｜忘《わす》れてしまった。",
+          explanation: "受詞＋を＋動詞て形＋しまった。",
+        },
+        {
+          type: "translate",
+          prompt: "我把錢包弄丟了。",
+          choices: [],
+          answer: "｜財布《さいふ》をなくしてしまった。",
+          explanation: "なくす（弄丟）＋てしまった。",
         },
       ],
     },

@@ -7,7 +7,6 @@ import { useAuth } from "../lib/auth.jsx";
 import { JLPT_LEVELS, STATUS_LABEL } from "../lib/constants.js";
 import { formatDate } from "../lib/dates.js";
 import { ensureCards } from "../lib/cards.js";
-import TodayPanel from "../components/TodayPanel.jsx";
 
 function Thumb({ path }) {
   const [url, setUrl] = useState(null);
@@ -51,8 +50,6 @@ export default function NoteList() {
 
   return (
     <>
-      <TodayPanel uid={user.uid} refreshKey={cardKey} />
-
       <div className="page-head">
         <h1>我的筆記</h1>
         <Link to="/new" className="button primary">＋ 新增筆記</Link>
