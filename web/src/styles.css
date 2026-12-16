@@ -1498,3 +1498,22 @@ strong, b, th, .note-card-title, .station-name, .meaning, .rating-label { font-w
   box-shadow: var(--shadow); --muted: #9aa3b8;
 }
 .bubble::before { background: var(--dark); border-left: 3px solid var(--card); border-bottom: 3px solid var(--card); left: -9px; }
+
+/* ----- Bigger text: the pixel font reads small, so scale everything up and
+   keep small print at 15px or more. ----- */
+html { font-size: 112.5%; }
+.small, .muted.small { font-size: 0.85rem; }
+.level, .status, .tag, .label, .badge, .choice-key, .rating-when, .me-stats span, .rt-foot, .rt-top,
+.note-card-meta, .menu-sub, .stamp-name, .sheet-msg { font-size: 0.85rem; }
+.brand-sub { font-size: 0.65rem; }
+@media (max-width: 640px) { .bottomnav a { font-size: 0.8rem; } }
+.hud .stat-goal, .hud .ticket-side strong, .hud .ticket-side span { font-size: 0.9rem; }
+.hud-name, .hud-counters { font-size: 1.15rem; }
+.dialog-say p { font-size: 1.05rem; }
+.menu-item { font-size: 1.1rem; min-height: 42px; }
+.station-label { font-size: 1rem; }
+ruby rt { font-size: 0.6em; }
+.lesson-ask { font-size: 1.3rem; }
+.lesson-prompt { font-size: 1.35rem; }
+.choice-btn { font-size: 1.1rem; }
+.note-list > li, .note-card, .card-list li, .mistake-list > li, .ranking li { min-width: 0; }
