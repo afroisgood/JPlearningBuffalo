@@ -22,7 +22,7 @@
 ## 3. 取得網頁設定
 
 專案設定（齒輪）→「一般」→ 下方「你的應用程式」→ 點 `</>` 新增網頁應用程式（不用勾 Hosting）。
-畫面會出現一段 `firebaseConfig = { apiKey: ..., ... }`，把它填進 `web/src/firebase-config.js`，或直接貼給 Claude 代為填入。
+畫面會出現一段 `firebaseConfig = { apiKey: ..., ... }`，把它填進 `web/src/firebase-config.js`（已填好 `jplearningbuffalo` 專案）。
 這段設定不是密碼，可以公開。
 
 ## 4. 設定白名單
@@ -47,7 +47,7 @@ Firestore Database →「開始集合」：
 ## 6. 部署後端（Google Cloud Shell）
 
 1. 開啟 <https://shell.cloud.google.com>（用同一個 Google 帳號）。
-2. 依序執行（把 `你的專案ID` 換成 Firebase 專案 ID，可在專案設定看到）：
+2. 依序執行（專案 ID `jplearningbuffalo` 已設定好）：
 
 ```bash
 git clone https://github.com/afroisgood/JPlearningBuffalo.git
@@ -60,13 +60,13 @@ npm --prefix functions ci
 ```
 
 ```bash
-firebase functions:secrets:set ANTHROPIC_API_KEY --project 你的專案ID
+firebase functions:secrets:set ANTHROPIC_API_KEY
 ```
 
 （提示輸入時貼上 Claude API 金鑰。）
 
 ```bash
-firebase deploy --only firestore,storage,functions --project 你的專案ID
+firebase deploy --only firestore,storage,functions
 ```
 
 若出現 `firebase: command not found`，先執行 `npm install -g firebase-tools`。
