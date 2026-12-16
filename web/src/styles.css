@@ -331,15 +331,16 @@ ruby rt { font-size: 0.58em; color: var(--muted); letter-spacing: -0.02em; }
 
 /* Mascot */
 .buffalo { flex: none; overflow: visible; }
-.buffalo-tail { transform-origin: 138px 160px; animation: wag 1.6s ease-in-out infinite; }
-.buffalo-happy .buffalo-tail, .buffalo-cheer .buffalo-tail { animation-duration: 0.35s; }
-.buffalo-sleep .buffalo-tail, .buffalo-sad .buffalo-tail { animation: none; }
+.buffalo-head { transform-box: fill-box; }
 .buffalo-cheer { animation: hop 0.9s ease-in-out infinite; }
-.buffalo-happy { animation: hop 1.4s ease-in-out 2; }
-@keyframes wag { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(14deg); } }
+.buffalo-happy { animation: hop 0.7s ease-in-out 2; }
+.buffalo-sad { animation: droop 0.5s ease-out; }
+.buffalo-idle .buffalo-head { animation: tilt 4s ease-in-out infinite; transform-origin: center; }
 @keyframes hop { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-8%); } }
+@keyframes droop { from { transform: translateY(-6%); } to { transform: translateY(0); } }
+@keyframes tilt { 0%, 80%, 100% { rotate: 0deg; } 88% { rotate: -6deg; } 94% { rotate: 4deg; } }
 @media (prefers-reduced-motion: reduce) {
-  .buffalo, .buffalo-tail, .node.current { animation: none !important; }
+  .buffalo, .buffalo-head, .node.current { animation: none !important; }
 }
 .buffalo-says { display: flex; align-items: center; gap: 0.6rem; margin: 0.6rem 0 1rem; }
 .bubble {
