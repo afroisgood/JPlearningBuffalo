@@ -1,0 +1,183 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { collection, deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { ref, uploadBytes } from "firebase/storage";
+import { db, storage } from "../lib/firebase.js";
+import { useAuth } from "../lib/auth.jsx";
+import { resizeImage } from "../lib/image.js";
+import { todayKey } from "../lib/dates.js";
+import { DEFAULT_DAILY_LIMIT, MAX_IMAGES } from "../lib/constants.js";
+
+export default function NewNote() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const cameraInput = useRef(null);
+  const galleryInput = useRef(null);
+  const [files, setFiles] = useState([]); // { file, url }
+  const [title, setTitle] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const [quota, setQuota] = useState(null); // { used, limit }
+
+  useEffect(() => {
+    Promise.all([
+      getDoc(doc(db, "users", user.uid, "usage", todayKey())),
+      getDoc(doc(db, "config", "settings")),
+    ]).then(
+      ([usage, settings]) =>
+        setQuota({
+          used: usage.get("count") ?? 0,
+          limit: settings.get("dailyLimit") ?? DEFAULT_DAILY_LIMIT,
+        }),
+      () => setQuota(null),
+    );
+  }, [user.uid]);
+
+  // Free the preview URLs when leaving the page.
+  const filesRef = useRef(files);
+  filesRef.current = files;
+  useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
+
+  const addFiles = (list) => {
+    setError("");
+    const picked = Array.from(list ?? []).filter((f) => f.type.startsWith("image/") || f.type === "");
+    const room = MAX_IMAGES - files.length;
+    if (picked.length > room) setError(`每篇筆記最多 ${MAX_IMAGES} 張照片。`);
+    setFiles((prev) => [
+      ...prev,
+      ...picked.slice(0, room).map((file) => ({ file, url: URL.createObjectURL(file) })),
+    ]);
+  };
+
+  const remove = (i) => {
+    URL.revokeObjectURL(files[i].url);
+    setFiles((prev) => prev.filter((_, j) => j !== i));
+  };
+  const move = (i, d) =>
+    setFiles((prev) => {
+      const next = [...prev];
+      [next[i], next[i + d]] = [next[i + d], next[i]];
+      return next;
+    });
+
+  const remaining = quota ? Math.max(0, quota.limit - quota.used) : null;
+  const overQuota = remaining !== null && files.length > remaining;
+
+  const submit = async () => {
+    if (!files.length || busy) return;
+    setError("");
+    const noteRef = doc(collection(db, "users", user.uid, "notes"));
+    try {
+      setBusy("建立筆記…");
+      await setDoc(noteRef, {
+        status: "uploading",
+        title: title.trim(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+
+      const images = [];
+      for (let i = 0; i < files.length; i++) {
+        setBusy(`上傳照片 ${i + 1} / ${files.length}…`);
+        const blob = await resizeImage(files[i].file);
+        const path = `users/${user.uid}/notes/${noteRef.id}/${i}.jpg`;
+        await uploadBytes(ref(storage, path), blob, { contentType: "image/jpeg" });
+        images.push({ path, contentType: "image/jpeg" });
+      }
+
+      await updateDoc(noteRef, { images, status: "queued", updatedAt: serverTimestamp() });
+      navigate(`/notes/${noteRef.id}`, { replace: true });
+    } catch (e) {
+      // Drop the half-made note; its uploaded photos are removed with it.
+      deleteDoc(noteRef).catch(() => {});
+      setError(e.message?.startsWith("無法") ? e.message : "上傳失敗，請檢查網路後再試一次。");
+      setBusy("");
+    }
+  };
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>新增筆記</h1>
+      </div>
+
+      <div className="upload-actions">
+        <button className="button big" onClick={() => cameraInput.current.click()} disabled={!!busy}>
+          📷 拍照
+        </button>
+        <button className="button big" onClick={() => galleryInput.current.click()} disabled={!!busy}>
+          🖼️ 從相簿選擇
+        </button>
+        <input
+          ref={cameraInput}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          hidden
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <input
+          ref={galleryInput}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          data-testid="gallery-input"
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+      </div>
+      <p className="muted small">
+        同一份筆記有好幾頁可以一起上傳（最多 {MAX_IMAGES} 張），會依順序合併分析。
+      </p>
+
+      {files.length > 0 && (
+        <ol className="previews">
+          {files.map((f, i) => (
+            <li key={f.url}>
+              <img src={f.url} alt={`第 ${i + 1} 張`} />
+              <span className="preview-index">{i + 1}</span>
+              <div className="preview-tools">
+                <button onClick={() => move(i, -1)} disabled={i === 0 || !!busy} aria-label="往前移">←</button>
+                <button onClick={() => remove(i)} disabled={!!busy} aria-label="移除">✕</button>
+                <button onClick={() => move(i, 1)} disabled={i === files.length - 1 || !!busy} aria-label="往後移">→</button>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <label className="field">
+        <span>標題（選填，留空由 AI 命名）</span>
+        <input
+          type="text"
+          value={title}
+          maxLength={80}
+          placeholder="例如：大家的日本語 第12課"
+          onChange={(e) => setTitle(e.target.value)}
+          disabled={!!busy}
+        />
+      </label>
+
+      {quota && (
+        <p className={`muted small ${overQuota ? "error" : ""}`}>
+          今日還可以分析 {remaining} 張（每天 {quota.limit} 張）。
+        </p>
+      )}
+      {error && <p className="error">{error}</p>}
+
+      <button
+        className="button primary block"
+        onClick={submit}
+        disabled={!files.length || !!busy || overQuota}
+      >
+        {busy || `上傳並分析（${files.length} 張）`}
+      </button>
+    </>
+  );
+}

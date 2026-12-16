@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "jplearningbuffalo",
+    "demo": "demo-jplearning"
+  }
+}

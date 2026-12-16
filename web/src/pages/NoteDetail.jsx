@@ -1,0 +1,280 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
+import { getDownloadURL, ref } from "firebase/storage";
+import { db, storage } from "../lib/firebase.js";
+import { useAuth } from "../lib/auth.jsx";
+import { formatDate } from "../lib/dates.js";
+import { Ruby, RubyBlock, stripRuby } from "../components/Furigana.jsx";
+
+const TABS = [
+  { id: "notes", label: "整理筆記" },
+  { id: "grammar", label: "文法" },
+  { id: "vocab", label: "單字" },
+  { id: "corrections", label: "訂正" },
+  { id: "quiz", label: "練習題" },
+  { id: "original", label: "原文" },
+];
+
+function Photos({ images }) {
+  const [urls, setUrls] = useState([]);
+  useEffect(() => {
+    Promise.all((images ?? []).map((i) => getDownloadURL(ref(storage, i.path)).catch(() => null))).then(setUrls);
+  }, [images]);
+  if (!images?.length) return null;
+  return (
+    <div className="photos">
+      {urls.map((u, i) =>
+        u ? (
+          <a key={i} href={u} target="_blank" rel="noreferrer">
+            <img src={u} alt={`第 ${i + 1} 張`} />
+          </a>
+        ) : (
+          <div key={i} className="photo-missing" />
+        ),
+      )}
+    </div>
+  );
+}
+
+function Pending({ status }) {
+  const text = {
+    uploading: "照片上傳中…",
+    queued: "排隊等待分析…",
+    analyzing: "AI 正在分析筆記，大約需要 1 分鐘…",
+  }[status];
+  return (
+    <div className="pending">
+      <div className="spinner" />
+      <p>{text}</p>
+      <p className="muted small">可以先離開這個頁面，分析完成後會自動顯示在筆記列表。</p>
+    </div>
+  );
+}
+
+function QuizItem({ q, index }) {
+  const [picked, setPicked] = useState(null);
+  const [shown, setShown] = useState(false);
+  const typeLabel = { choice: "選擇", fill: "填空", reorder: "重組", translate: "中翻日" }[q.type];
+  const answered = shown || picked !== null;
+
+  return (
+    <li className="quiz-item">
+      <div className="quiz-head">
+        <span className="tag">{typeLabel}</span> 第 {index + 1} 題
+      </div>
+      <p className="quiz-prompt"><Ruby text={q.prompt} /></p>
+
+      {q.type === "choice" && (
+        <div className="quiz-choices">
+          {q.choices.map((c, i) => {
+            const correct = stripRuby(c) === stripRuby(q.answer);
+            const cls = picked === null ? "" : correct ? "correct" : picked === i ? "wrong" : "";
+            return (
+              <button key={i} className={`choice ${cls}`} onClick={() => setPicked(i)} disabled={picked !== null}>
+                <Ruby text={c} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {q.type === "reorder" && (
+        <div className="quiz-pieces">
+          {q.choices.map((c, i) => (
+            <span key={i} className="piece"><Ruby text={c} /></span>
+          ))}
+        </div>
+      )}
+
+      {!answered && q.type !== "choice" && (
+        <button className="button small" onClick={() => setShown(true)}>看答案</button>
+      )}
+      {answered && (
+        <div className="quiz-answer">
+          <div><strong>答案：</strong><Ruby text={q.answer} /></div>
+          {q.explanation && <div className="muted">{q.explanation}</div>}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Analysis({ a, tab }) {
+  if (tab === "notes") {
+    return a.sections.map((s, i) => (
+      <section key={i} className="card">
+        <h3><Ruby text={s.heading} /></h3>
+        <RubyBlock text={s.body} />
+      </section>
+    ));
+  }
+  if (tab === "grammar") {
+    if (!a.grammar.length) return <p className="muted">這份筆記沒有找到文法點。</p>;
+    return a.grammar.map((g, i) => (
+      <section key={i} className="card">
+        <div className="card-title-row">
+          <h3>{g.pattern}</h3>
+          {g.jlpt !== "不明" && <span className={`level level-${g.jlpt}`}>{g.jlpt}</span>}
+        </div>
+        <p className="meaning">{g.meaning}</p>
+        <p><span className="label">接續</span>{g.connection}</p>
+        <p>{g.explanation}</p>
+        <ul className="examples">
+          {g.examples.map((e, j) => (
+            <li key={j}>
+              <div className="ja"><Ruby text={e.ja} /></div>
+              <div className="muted">{e.zh}</div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ));
+  }
+  if (tab === "vocab") {
+    if (!a.vocab.length) return <p className="muted">這份筆記沒有整理出單字。</p>;
+    return (
+      <div className="card table-card">
+        <table className="vocab">
+          <thead>
+            <tr><th>單字</th><th>意思</th><th>詞性</th><th>等級</th></tr>
+          </thead>
+          <tbody>
+            {a.vocab.map((v, i) => (
+              <tr key={i}>
+                <td className="ja">
+                  {v.reading && v.reading !== v.word ? (
+                    <ruby>{v.word}<rp>(</rp><rt>{v.reading}</rt><rp>)</rp></ruby>
+                  ) : (
+                    v.word
+                  )}
+                </td>
+                <td>{v.meaning}</td>
+                <td className="muted">{v.partOfSpeech}</td>
+                <td>{v.jlpt !== "不明" && <span className={`level level-${v.jlpt}`}>{v.jlpt}</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+  if (tab === "corrections") {
+    if (!a.corrections.length) return <p className="muted">✓ 沒有發現錯誤。</p>;
+    return a.corrections.map((c, i) => (
+      <section key={i} className="card correction">
+        <div><span className="wrong-text">{c.original}</span> → <span className="right-text">{c.corrected}</span></div>
+        <p className="muted">{c.explanation}</p>
+      </section>
+    ));
+  }
+  if (tab === "quiz") {
+    if (!a.quiz.length) return <p className="muted">沒有產生練習題。</p>;
+    return (
+      <ol className="quiz">
+        {a.quiz.map((q, i) => <QuizItem key={i} q={q} index={i} />)}
+      </ol>
+    );
+  }
+  return <pre className="card transcript">{a.transcript}</pre>;
+}
+
+export default function NoteDetail() {
+  const { noteId } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [note, setNote] = useState(undefined);
+  const [tab, setTab] = useState("notes");
+  const [furigana, setFurigana] = useState(true);
+
+  const noteRef = doc(db, "users", user.uid, "notes", noteId);
+
+  useEffect(
+    () => onSnapshot(noteRef, (s) => setNote(s.exists() ? { id: s.id, ...s.data() } : null), () => setNote(null)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user.uid, noteId],
+  );
+
+  if (note === undefined) return <div className="spinner" />;
+  if (note === null) {
+    return (
+      <div className="empty">
+        <p>找不到這篇筆記。</p>
+        <Link to="/" className="button">回到筆記列表</Link>
+      </div>
+    );
+  }
+
+  const retry = () => updateDoc(noteRef, { status: "queued", updatedAt: serverTimestamp() });
+  const remove = async () => {
+    if (!confirm("確定要刪除這篇筆記和照片嗎？")) return;
+    await deleteDoc(noteRef);
+    navigate("/", { replace: true });
+  };
+
+  const a = note.analysis;
+
+  return (
+    <>
+      <Link to="/" className="back">← 筆記列表</Link>
+      <div className="note-head">
+        <h1>{note.title || "（未命名筆記）"}</h1>
+        <div className="note-card-meta">
+          <span>{formatDate(note.createdAt)}</span>
+          {note.jlptLevels?.map((l) => <span key={l} className={`level level-${l}`}>{l}</span>)}
+        </div>
+      </div>
+
+      <Photos images={note.images} />
+
+      {["uploading", "queued", "analyzing"].includes(note.status) && <Pending status={note.status} />}
+
+      {note.status === "error" && (
+        <div className="alert">
+          <p>{note.errorMessage || "分析失敗。"}</p>
+          {note.errorCode !== "forbidden" && note.errorCode !== "invalid" && note.images?.length > 0 && (
+            <button className="button primary small" onClick={retry}>重新分析</button>
+          )}
+        </div>
+      )}
+
+      {note.status === "done" && a && (
+        <>
+          {a.warnings?.length > 0 && (
+            <div className="alert soft">
+              {a.warnings.map((w, i) => <p key={i}>⚠️ {w}</p>)}
+            </div>
+          )}
+          <nav className="tabs" role="tablist">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                className={`tab ${tab === t.id ? "active" : ""}`}
+                onClick={() => setTab(t.id)}
+              >
+                {t.label}
+                {t.id === "corrections" && a.corrections.length > 0 && (
+                  <span className="badge">{a.corrections.length}</span>
+                )}
+              </button>
+            ))}
+          </nav>
+          <label className="toggle">
+            <input type="checkbox" checked={furigana} onChange={(e) => setFurigana(e.target.checked)} />
+            顯示假名注音
+          </label>
+          <div className={`analysis ${furigana ? "" : "hide-furigana"}`}>
+            <Analysis a={a} tab={tab} />
+          </div>
+        </>
+      )}
+
+      <div className="danger-zone">
+        <button className="link-button danger" onClick={remove} disabled={note.status === "analyzing"}>
+          刪除這篇筆記
+        </button>
+      </div>
+    </>
+  );
+}
