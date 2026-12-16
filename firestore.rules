@@ -32,6 +32,11 @@ service cloud.firestore {
         allow read, write: if owner(uid);
       }
 
+      // Mistake book: questions missed in lessons.
+      match /mistakes/{questionId} {
+        allow read, write: if owner(uid);
+      }
+
       // Daily analysis counts: written only by Cloud Functions.
       match /usage/{day} {
         allow read: if owner(uid);

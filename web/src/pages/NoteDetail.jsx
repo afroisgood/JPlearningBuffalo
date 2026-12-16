@@ -57,6 +57,7 @@ function QuizItem({ q, index }) {
   const [picked, setPicked] = useState(null);
   const [shown, setShown] = useState(false);
   const typeLabel = { choice: "選擇", fill: "填空", reorder: "重組", translate: "中翻日" }[q.type];
+  const pickable = q.type === "choice" || (q.type === "fill" && q.choices.length > 1);
   const answered = shown || picked !== null;
 
   return (
@@ -66,7 +67,7 @@ function QuizItem({ q, index }) {
       </div>
       <p className="quiz-prompt"><Ruby text={q.prompt} /></p>
 
-      {q.type === "choice" && (
+      {pickable && (
         <div className="quiz-choices">
           {q.choices.map((c, i) => {
             const correct = stripRuby(c) === stripRuby(q.answer);
@@ -87,7 +88,7 @@ function QuizItem({ q, index }) {
         </div>
       )}
 
-      {!answered && q.type !== "choice" && (
+      {!answered && !pickable && (
         <button className="button small" onClick={() => setShown(true)}>看答案</button>
       )}
       {answered && (
@@ -204,7 +205,7 @@ export default function NoteDetail() {
     return (
       <div className="empty">
         <p>找不到這篇筆記。</p>
-        <Link to="/" className="button">回到筆記列表</Link>
+        <Link to="/notes" className="button">回到筆記列表</Link>
       </div>
     );
   }
@@ -213,14 +214,14 @@ export default function NoteDetail() {
   const remove = async () => {
     if (!confirm("確定要刪除這篇筆記、照片和它的單字卡嗎？")) return;
     await deleteNoteWithCards(user.uid, noteId);
-    navigate("/", { replace: true });
+    navigate("/notes", { replace: true });
   };
 
   const a = note.analysis;
 
   return (
     <>
-      <Link to="/" className="back">← 筆記列表</Link>
+      <Link to="/notes" className="back">← 筆記列表</Link>
       <div className="note-head">
         <h1>{note.title || "（未命名筆記）"}</h1>
         <div className="note-card-meta">
@@ -267,7 +268,7 @@ export default function NoteDetail() {
           </nav>
           {note.cardCount > 0 && (
             <p className="cards-note muted small">
-              已建立 {note.cardCount} 張單字卡 · <Link to="/review">去複習</Link>
+              已建立 {note.cardCount} 張單字卡 · <Link to="/review">去複習</Link> · <Link to="/" state={{ focus: note.id }}>到學習路線闖關</Link>
             </p>
           )}
           <label className="toggle">

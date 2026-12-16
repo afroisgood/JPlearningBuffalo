@@ -45,19 +45,35 @@
 - **每日複習清單**：首頁顯示今日待複習數量、學習進度、連續天數。
 - **錯題本**：自動收錄答錯題目與弱點文法，可集中重練。
 
+### 3.5 遊戲化（巴福柔）
+
+吉祥物是黑狗「巴福柔」，會依情境換表情（待機、答對、答錯、過關、太久沒來）。目前是暫時的卡通造型，之後依真實照片重畫。
+
+- **學習路線**：首頁是一條路線，每篇筆記是一個單元，依上傳順序排列。單元內有三關：單字 → 文法 → 綜合測驗，過了前一關才解鎖下一關；各單元都可以直接開始。
+- **題目來源**：全部用分析時已產生的單字、文法和練習題，不另外呼叫 AI。
+  - 單字關：看日文選意思、看中文選日文、選讀音，加一題配對。
+  - 文法關：看意思選文法、用例句排列句子。
+  - 綜合測驗：AI 出的選擇、填空、重組、中翻日（中翻日用詞語排列作答）。
+  - 選擇題的錯誤選項從其他筆記挑，不夠時用內建的常見單字與文法。
+- **愛心**：每關 3 顆，答錯扣一顆，答錯的題目會在這關最後再出現一次；扣完要重來，隨時可以再挑戰。
+- **經驗值**：過關 +10，全對（沒扣愛心）再 +5；單字卡每張 +1；錯題本答對每題 +2。
+- **每日目標**：10 / 20 / 30 / 50 XP 可選，預設 20。有學習就算進連續天數。
+- **錯題本**：關卡中答錯的題目自動收進來；每次練習 10 題，不扣愛心，同一題連續答對 2 次就移出。刪除筆記時一併刪除。
+- **第二批（待做）**：每週排行榜（每週一 00:00 台灣時間重置）、徽章、骨頭貨幣與商店。
+
 ## 4. 資料結構（Firestore 草案）
 
 ```
 config/allowlist            { emails: [...], admins: [...], dailyLimit: 10 }
-users/{uid}                 { email, displayName, locale, streak, lastStudyDate }
+users/{uid}                 { streak, lastStudyDate, dailyGoal, xp, xpDay, xpToday,
+                              xpWeekKey, xpWeek, lessons: { [noteId]: { [level]: { done, perfect, count } } } }
 users/{uid}/usage/{date}    { count }
 users/{uid}/notes/{noteId}  { title, images: [storagePath], createdAt, jlptLevels: [],
                               transcript, organized, grammar: [...], vocab: [...],
                               corrections: [...] }
 users/{uid}/cards/{cardId}  { noteId, type: vocab|grammar, front, back, reading,
                               ease, interval, due, reps }
-users/{uid}/questions/{qId} { noteId, type, prompt, choices, answer, explanation }
-users/{uid}/mistakes/{id}   { questionId, wrongCount, lastWrongAt }
+users/{uid}/mistakes/{qId}  { question, noteId, noteTitle, wrongCount, correctStreak, lastWrongAt }
 ```
 
 Storage：`users/{uid}/notes/{noteId}/{n}.jpg`
@@ -79,8 +95,10 @@ Sonnet 5.5：輸入 US$2 / 百萬 tokens、輸出 US$10 / 百萬 tokens。
 ## 6. 開發階段
 
 1. **MVP**（已完成）：Google 登入＋白名單、拍照上傳（多張）、AI 分析、筆記列表/詳情、JLPT 篩選。
-2. **複習**：單字卡間隔重複、每日複習清單（已完成）；測驗、錯題本（待做）。
-3. **完善**：繁中/日文介面切換、管理員頁（白名單、每日上限）、全文搜尋、編輯筆記。
+2. **複習**：單字卡間隔重複、每日複習清單（已完成）。
+3. **遊戲化（巴福柔）第一批**（已完成）：學習路線、關卡（單字／文法／綜合測驗）、愛心、經驗值與每日目標、錯題本。
+4. **遊戲化第二批**：排行榜（自訂暱稱＋頭像）、成就徽章、骨頭商店（連勝保護、巴福柔服裝、愛心補充、雙倍經驗）。
+5. **完善**：繁中/日文介面切換、管理員頁（白名單、每日上限）、全文搜尋、編輯筆記。
 
 ## 7. 需要你準備的東西
 
