@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildPool, chunkSentence, isChoiceCorrect, isReorderCorrect, lessonQuestions, seededRandom, unitLevels,
+  blankWord, buildPool, chunkSentence, isChoiceCorrect, isReorderCorrect, lessonQuestions, posKey, seededRandom, unitLevels,
 } from "./lessons.js";
+import { isTypedCorrect } from "./kana.js";
 import { normalizeJa, rubyReading, stripRuby } from "./ruby.js";
 
 const note = {
@@ -59,16 +60,64 @@ test("answer checks ignore furigana and punctuation", () => {
 
 test("vocab level: one question per word, valid choices, and a match round", () => {
   const qs = lessonQuestions("vocab", note, pool, seededRandom(7));
-  const choices = qs.filter((q) => q.kind === "choice");
-  assert.equal(choices.length, 5, "blank word skipped");
-  for (const q of choices) {
+  const perWord = qs.filter((q) => q.kind !== "match");
+  assert.equal(perWord.length, 5, "blank word skipped");
+  for (const q of perWord.filter((q) => q.kind === "choice")) {
     assert.equal(q.choices.length, 4);
     assert.equal(new Set(q.choices.map(normalizeJa)).size, 4, "choices are distinct");
     assert.ok(q.choices.includes(q.answer));
   }
+  for (const q of perWord.filter((q) => q.kind === "type")) {
+    assert.ok(q.accept.length > 0 && q.answer && q.hint);
+  }
   const match = qs.find((q) => q.kind === "match");
   assert.ok(match && match.pairs.length === 5);
+  assert.ok(match.pairs.every((p) => !/[一-鿿]/.test(p.ja)), "match shows kana, not kanji");
   assert.equal(new Set(qs.map((q) => q.id)).size, qs.length, "ids are unique");
+});
+
+test("vocab questions don't give the meaning away and use near-miss choices", () => {
+  const all = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].flatMap((seed) => lessonQuestions("vocab", note, pool, seededRandom(seed)));
+  const byType = (t) => all.filter((q) => q.id.endsWith(`_${t}`));
+
+  const meaning = byType("meaning");
+  assert.ok(meaning.length > 0);
+  for (const q of meaning) assert.ok(!/[一-鿿]/.test(q.prompt), `kana-only prompt: ${q.prompt}`);
+
+  const reading = byType("reading").find((q) => q.prompt === "宿題");
+  assert.ok(reading, "宿題 gets a reading question");
+  const near = reading.choices.filter((c) => c !== "しゅくだい");
+  assert.ok(near.every((c) => c.length >= 4 && /^し|^じ/.test(c)), `look-alike readings: ${near}`);
+
+  const typed = byType("typeReading")[0];
+  assert.equal(typed.kind, "type");
+  assert.ok(isTypedCorrect(typed.answer, typed.accept));
+
+  const fill = byType("fill")[0];
+  assert.ok(fill, "a word that appears in an example gets a fill-in");
+  assert.match(fill.prompt, /＿＿＿/);
+  assert.ok(fill.accept.some((a) => fill.prompt.length && isTypedCorrect(a, fill.accept)));
+  assert.ok(!fill.hint.includes("意思：全部"), "no hint that spells out the answer");
+
+  const word = byType("word")[0];
+  assert.ok(word.choices.every((c) => !/[一-鿿]/.test(c)), "word choices are kana only");
+});
+
+test("blankWord finds the word through furigana marks", () => {
+  assert.equal(blankWord("ケーキを｜全部《ぜんぶ》｜食《た》べてしまった。", "全部"), "ケーキを＿＿＿｜食《た》べてしまった。");
+  assert.equal(blankWord("｜宿題《しゅくだい》を｜忘《わす》れる。", "忘れる"), "｜宿題《しゅくだい》を＿＿＿。");
+  assert.equal(blankWord("ケーキを食べた", "ケーキ"), "＿＿＿を食べた");
+  assert.equal(blankWord("ケーキを食べた", "財布"), null);
+});
+
+test("posKey groups Chinese part-of-speech labels", () => {
+  assert.equal(posKey("動詞(一類)"), "verb");
+  assert.equal(posKey("な形容詞"), "na");
+  assert.equal(posKey("形容動詞"), "na");
+  assert.equal(posKey("い形容詞"), "i");
+  assert.equal(posKey("名詞・副詞"), "adv");
+  assert.equal(posKey("名詞"), "noun");
+  assert.equal(posKey(undefined), "");
 });
 
 test("grammar level: pattern choice, sentence order, and meaning", () => {
@@ -96,5 +145,6 @@ test("unitLevels leaves out empty levels and unfinished notes", () => {
   assert.deepEqual(levels.map((l) => l.key), ["vocab"]);
   const q = lessonQuestions("vocab", vocabOnly, buildPool([note, vocabOnly]), seededRandom(1))[0];
   assert.equal(q.choices.length, 4, "a one-word note borrows wrong choices");
+  assert.equal(q.prompt, "ねこ", "the meaning question shows the reading, not 猫");
   assert.deepEqual(unitLevels({ id: "n3", status: "queued" }, pool), []);
 });

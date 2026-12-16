@@ -5,9 +5,11 @@
 //   choice:  { kind, ask, prompt, promptLang, choices[], answer, explanation }
 //   match:   { kind, ask, pairs: [{ ja, zh }] }
 //   reorder: { kind, ask, prompt, promptLang, pieces[], answer, explanation }
+//   type:    { kind, ask, prompt, promptLang, hint, accept[], answer, explanation }
 // Text may carry furigana marks (｜漢字《かんじ》).
 
-import { normalizeJa, RUBY } from "./ruby.js";
+import { normalizeJa, RUBY, stripRuby } from "./ruby.js";
+import { lookAlikeReadings, toHiragana, toKatakana } from "./kana.js";
 import { STARTER_GRAMMAR, STARTER_VOCAB } from "./starter.js";
 
 export const LEVELS = [
@@ -221,6 +223,51 @@ export function buildPool(notes) {
 
 // --- Levels ---------------------------------------------------------------
 
+/** Rough word class from a Chinese part-of-speech label, for picking similar wrong choices. */
+export function posKey(label) {
+  const p = label ?? "";
+  if (/形容動詞|な形/.test(p)) return "na";
+  if (/形容詞|い形/.test(p)) return "i";
+  if (/動詞/.test(p)) return "verb";
+  if (/副詞/.test(p)) return "adv";
+  if (/名詞/.test(p)) return "noun";
+  return "";
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * The sentence with `word` blanked out, or null if the word isn't in it.
+ * Works through furigana marks (｜忘《わす》れる matches 忘れる).
+ */
+export function blankWord(sentence, word) {
+  if (!sentence || !word || !stripRuby(sentence).includes(word)) return null;
+  const parts = word.match(/[㐀-䶿一-鿿々]+|[^㐀-䶿一-鿿々]+/g) ?? [];
+  const pattern = parts
+    .map((p) => (hasKanji(p) ? `(?:｜${escapeRe(p)}《[^》]*》|${escapeRe(p)})` : escapeRe(p)))
+    .join("");
+  const re = new RegExp(pattern);
+  return re.test(sentence) ? sentence.replace(re, "＿＿＿") : null;
+}
+
+/** Example sentences from the note (with translations when there are any). */
+function noteSentences(note) {
+  const out = [];
+  for (const g of note.analysis.grammar ?? []) {
+    for (const e of g.examples ?? []) if (clean(e.ja)) out.push({ ja: clean(e.ja), zh: clean(e.zh) });
+  }
+  for (const sec of note.analysis.sections ?? []) {
+    for (const line of (sec.body ?? "").split("\n")) {
+      const ja = line.replace(/^[-・*\s]+/, "").replace(/^例[:：]\s*/, "").trim();
+      if (/[ぁ-ゟ]/.test(ja) && ja.length <= 60) out.push({ ja, zh: "" });
+    }
+  }
+  return out;
+}
+
+// Words that appear in an example sentence get a fill-in; the rest take these in turn.
+const VOCAB_TYPES = ["meaning", "reading", "typeReading", "word"];
+
 function vocabQuestions(note, pool, rng) {
   const seen = new Set();
   const words = [];
@@ -228,60 +275,115 @@ function vocabQuestions(note, pool, rng) {
     const word = clean(v.word);
     if (!word || !clean(v.meaning) || seen.has(word)) return;
     seen.add(word);
-    words.push({ ...v, word, meaning: clean(v.meaning), reading: clean(v.reading), i });
+    words.push({ ...v, word, meaning: clean(v.meaning), reading: toHiragana(clean(v.reading)), i });
   });
   if (!words.length) return [];
 
   const others = pool.vocab.filter((v) => v.noteId !== note.id);
-  const lists = (field) => [words, others, STARTER_VOCAB].map((l) => l.map((v) => v[field] ?? ""));
-  const sameMeaning = (v) => (c) => normalizeJa(c.meaning) === normalizeJa(v.meaning);
-  const types = ["meaning", "word", "reading"];
+  const sentences = noteSentences(note);
+  // How a word sounds, in kana: the reading for kanji words, the word itself otherwise (ケーキ stays katakana).
+  const readingOf = (v) => (hasKanji(v.word) ? toHiragana(clean(v.reading)) : clean(v.word));
+  const isKatakana = (t) => /^[ァ-ヶー・]+$/.test(t);
+  const nearMisses = (t) => lookAlikeReadings(t).map((x) => (isKatakana(t) ? toKatakana(x) : x));
+  // Same word class first, so wrong choices look like real candidates.
+  const byPos = (v) => {
+    const key = posKey(v.partOfSpeech);
+    const same = (list) => (key ? list.filter((c) => posKey(c.partOfSpeech) === key) : []);
+    return [same(words), same(others), same(STARTER_VOCAB), words, others, STARTER_VOCAB];
+  };
 
-  const qs = shuffle(words, rng)
-    .slice(0, MAX_VOCAB)
-    .map((v, n) => {
-      let type = types[n % 3];
+  const picked = shuffle(words, rng).slice(0, MAX_VOCAB);
+  const fills = new Map();
+  for (const v of picked) {
+    const s = shuffle(sentences, rng)
+      .map((x) => ({ ...x, blanked: blankWord(x.ja, v.word) }))
+      .find((x) => x.blanked);
+    if (s) fills.set(v.word, s);
+  }
+  const fillWords = new Set(shuffle([...fills.keys()], rng).slice(0, Math.max(1, Math.round(picked.length / 4))));
+  let turn = 0;
+
+  const qs = picked
+    .map((v) => {
       const readable = hasKanji(v.word) && v.reading && v.reading !== v.word;
-      if (type === "reading" && !readable) type = n % 2 ? "meaning" : "word";
+      const kana = readingOf(v) || v.word;
+      const fill = fillWords.has(v.word) ? fills.get(v.word) : null;
+      let type = fill ? "fill" : VOCAB_TYPES[turn++ % VOCAB_TYPES.length];
+      if ((type === "reading" || type === "typeReading") && !readable) type = turn % 2 ? "meaning" : "word";
+
       const base = { id: `${note.id}_v${v.i}_${type}`, noteId: note.id };
       const explanation = readable ? `${v.word}（${v.reading}）：${v.meaning}` : `${v.word}：${v.meaning}`;
+      const lists = byPos(v);
+
       if (type === "meaning") {
+        // Only the kana: with the kanji, a Chinese reader could guess the meaning.
+        const homophone = (c) => readingOf(c) === kana && normalizeJa(c.meaning) !== normalizeJa(v.meaning);
         return choice(base, {
           ask: "這個單字是什麼意思？",
-          prompt: v.word,
+          prompt: kana,
           promptLang: "ja",
           answer: v.meaning,
-          distractors: pickDistractors(v.meaning, lists("meaning"), 3, rng),
+          distractors: pickDistractors(v.meaning, lists, 3, rng, (c) => c.meaning, homophone),
           explanation,
         }, rng);
       }
-      if (type === "word") {
+      if (type === "reading") {
+        const near = shuffle(nearMisses(v.reading), rng);
         return choice(base, {
-          ask: "選出對應的日文",
-          prompt: v.meaning,
-          promptLang: "zh",
-          answer: v.word,
-          distractors: pickDistractors(
-            v.word,
-            [words, others, STARTER_VOCAB],
-            3,
-            rng,
-            (c) => c.word,
-            sameMeaning(v),
-          ),
+          ask: "這個單字怎麼念？",
+          prompt: v.word,
+          promptLang: "ja",
+          answer: v.reading,
+          distractors: pickDistractors(v.reading, [near, ...lists.map((l) => l.map(readingOf))], 3, rng),
           explanation,
         }, rng);
       }
+      if (type === "typeReading") {
+        return {
+          ...base,
+          kind: "type",
+          ask: "打出這個單字的讀音",
+          prompt: v.word,
+          promptLang: "ja",
+          hint: "用平假名或羅馬拼音輸入，例如 shukudai",
+          accept: [v.reading],
+          answer: v.reading,
+          explanation,
+        };
+      }
+      if (type === "fill") {
+        return {
+          ...base,
+          kind: "type",
+          ask: "在空格填入筆記裡的單字",
+          prompt: fill.blanked,
+          promptLang: "ja",
+          hint: [fill.zh, normalizeJa(v.meaning).includes(v.word) ? "" : `意思：${v.meaning}`]
+            .filter(Boolean)
+            .join("　") || "想想看筆記裡的單字",
+          accept: [v.word, v.reading].filter(Boolean),
+          answer: readable ? `${v.word}（${v.reading}）` : v.word,
+          explanation,
+        };
+      }
+      // "word": from the Chinese meaning, pick how it's said (kana only, no kanji to lean on).
+      const sameMeaning = (c) => normalizeJa(c.meaning) === normalizeJa(v.meaning);
+      const near = shuffle(nearMisses(kana), rng).slice(0, 1);
       return choice(base, {
-        ask: "這個單字怎麼念？",
-        prompt: v.word,
-        promptLang: "ja",
-        answer: v.reading,
-        distractors: pickDistractors(v.reading, lists("reading"), 3, rng),
+        ask: "這個意思的日文怎麼說？",
+        prompt: v.meaning,
+        promptLang: "zh",
+        answer: kana,
+        distractors: pickDistractors(
+          kana,
+          [near, ...lists.map((l) => l.filter((c) => !sameMeaning(c)).map(readingOf))],
+          3,
+          rng,
+        ),
         explanation,
       }, rng);
     })
-    .filter((q) => q.choices.length >= 2);
+    .filter((q) => q.kind === "type" || q.choices.length >= 2);
 
   // One matching round when there are enough words with distinct meanings.
   const pairs = [];
@@ -290,11 +392,11 @@ function vocabQuestions(note, pool, rng) {
     const key = normalizeJa(v.meaning);
     if (meanings.has(key)) continue;
     meanings.add(key);
-    pairs.push({ ja: v.word, zh: v.meaning });
+    pairs.push({ ja: readingOf(v) || v.word, zh: v.meaning });
     if (pairs.length === 5) break;
   }
-  if (pairs.length >= 4) {
-    const match = { id: `${note.id}_match`, noteId: note.id, kind: "match", ask: "把單字和意思配對", pairs };
+  if (pairs.length >= 4 && new Set(pairs.map((p) => p.ja)).size === pairs.length) {
+    const match = { id: `${note.id}_match`, noteId: note.id, kind: "match", ask: "把讀音和意思配對", pairs };
     qs.splice(Math.ceil(qs.length / 2), 0, match);
   }
   return qs;

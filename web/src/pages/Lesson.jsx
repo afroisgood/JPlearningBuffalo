@@ -25,6 +25,7 @@ import { BONES } from "../lib/economy.js";
 import { useUserDoc } from "../lib/userdoc.jsx";
 import { HEARTS, XP } from "../lib/xp.js";
 import { normalizeJa } from "../lib/ruby.js";
+import { isTypedCorrect, romajiToHiragana } from "../lib/kana.js";
 import { Ruby } from "../components/Furigana.jsx";
 import Buffalo, { buffaloLine } from "../components/Buffalo.jsx";
 
@@ -89,6 +90,32 @@ function ReorderQuestion({ q, response, setResponse, checked }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+function TypeQuestion({ q, response, setResponse, checked }) {
+  const value = response ?? "";
+  const kana = /[a-z]/i.test(value) ? romajiToHiragana(value) : "";
+  return (
+    <div className="type-answer" data-answer={TEST ? q.accept[0] : undefined}>
+      <input
+        className={`type-input ja ${checked ? (checked.correct ? "correct" : "wrong") : ""}`}
+        value={value}
+        onChange={(e) => setResponse(e.target.value)}
+        disabled={!!checked}
+        lang="ja"
+        autoFocus
+        autoComplete="off"
+        autoCorrect="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        enterKeyHint="done"
+        placeholder="在這裡輸入答案"
+        aria-label="輸入答案"
+        data-testid="type-input"
+      />
+      {kana && <div className="type-preview ja" aria-live="polite">→ {kana}</div>}
     </div>
   );
 }
@@ -270,14 +297,24 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
   }, [earned, level, missed.size, mode, noteId, total, user.uid]);
 
   const canCheck =
-    q && !checked && (q.kind === "choice" ? response !== null : q.kind === "reorder" ? response?.length > 0 : false);
+    q &&
+    !checked &&
+    (q.kind === "choice"
+      ? response !== null
+      : q.kind === "reorder"
+        ? response?.length > 0
+        : q.kind === "type"
+          ? !!response?.trim()
+          : false);
 
   const check = useCallback(() => {
     if (!canCheck) return;
     const correct =
       q.kind === "choice"
         ? isChoiceCorrect(q.choices[response], q.answer)
-        : isReorderCorrect(response.map((i) => q.pieces[i]), q.answer);
+        : q.kind === "type"
+          ? isTypedCorrect(response, q.accept)
+          : isReorderCorrect(response.map((i) => q.pieces[i]), q.answer);
     setChecked({ correct });
     setLine(buffaloLine(correct ? "correct" : "wrong"));
     if (mode === "lesson") {
@@ -323,7 +360,7 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
   // Keyboard: 1–4 pick a choice, Enter checks / continues.
   useEffect(() => {
     const onKey = (e) => {
-      if (phase !== "play" || !q) return;
+      if (phase !== "play" || !q || e.isComposing) return;
       if (e.key === "Enter") {
         e.preventDefault();
         if (checked) next();
@@ -393,6 +430,10 @@ function LessonRun({ mode, questions, noteId, level, levels, title, onRestart })
           <div className={`lesson-prompt ${q.promptLang === "ja" ? "ja" : ""} ${q.prompt.length <= 8 ? "short" : ""}`}>
             <Ruby text={q.prompt} />
           </div>
+        )}
+        {q.hint && <div className="lesson-hint">{q.hint}</div>}
+        {q.kind === "type" && (
+          <TypeQuestion key={`${pos}-${q.id}`} q={q} response={response} setResponse={setResponse} checked={checked} />
         )}
         {q.kind === "choice" && <ChoiceQuestion q={q} response={response} setResponse={setResponse} checked={checked} />}
         {q.kind === "reorder" && <ReorderQuestion q={q} response={response} setResponse={setResponse} checked={checked} />}
