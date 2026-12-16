@@ -11,8 +11,18 @@ import {
   lessonQuestions,
   shuffle,
   shufflePieces,
+  unitLevels,
 } from "../lib/lessons.js";
-import { answerMistake, earnXp, finishLesson, loadMistakes, recordMistake } from "../lib/game.js";
+import {
+  answerMistake,
+  earnXp,
+  finishLesson,
+  loadMistakes,
+  recordMistake,
+  spendHeartRefill,
+} from "../lib/game.js";
+import { BONES } from "../lib/economy.js";
+import { useUserDoc } from "../lib/userdoc.jsx";
 import { HEARTS, XP } from "../lib/xp.js";
 import { normalizeJa } from "../lib/ruby.js";
 import { Ruby } from "../components/Furigana.jsx";
@@ -165,14 +175,20 @@ function Feedback({ q, checked, line, onNext }) {
 function ResultScreen({ mode, outcome, onRetry }) {
   const navigate = useNavigate();
   const { result, correctFirst, total, cleared } = outcome;
-  const reachedGoal = result && result.before < result.goal && result.after >= result.goal;
+  const reachedGoal = result?.reachedGoal;
   return (
     <div className="lesson-end">
       <Buffalo mood="cheer" size={150} />
       <h1>{mode === "lesson" ? "過關！" : "練習完成！"}</h1>
       <p className="muted">{buffaloLine("finish")}</p>
       <div className="result-cards">
-        <div className="result-card xp"><span>獲得</span><strong>+{outcome.xp} XP</strong></div>
+        <div className="result-card xp">
+          <span>獲得{result?.doubled ? " ⚡×2" : ""}</span>
+          <strong>+{result ? result.gainedXp : outcome.xp} XP</strong>
+        </div>
+        {result?.gainedBones > 0 && (
+          <div className="result-card bones"><span>骨頭</span><strong>+{result.gainedBones} 🦴</strong></div>
+        )}
         <div className="result-card acc">
           <span>正確率</span><strong>{total ? Math.round((correctFirst / total) * 100) : 100}%</strong>
         </div>
@@ -183,7 +199,17 @@ function ResultScreen({ mode, outcome, onRetry }) {
         <div className="goal-progress">
           <div className="muted small">今日目標 {Math.min(result.after, result.goal)} / {result.goal} XP</div>
           <div className="meter"><div style={{ width: `${Math.min(100, (result.after / result.goal) * 100)}%` }} /></div>
-          {reachedGoal && <p className="goal-reached">🎉 達成今天的目標了！</p>}
+          {reachedGoal && <p className="goal-reached">🎉 達成今天的目標了！（+{BONES.goal} 🦴）</p>}
+        </div>
+      )}
+      {result?.newBadges?.length > 0 && (
+        <div className="new-badges">
+          {result.newBadges.map((b) => (
+            <div key={b.id} className="new-badge">
+              <span className="new-badge-icon">{b.icon}</span>
+              <span>獲得徽章「{b.name}」<span className="muted small">（+{b.bones} 🦴）</span></span>
+            </div>
+          ))}
         </div>
       )}
       {outcome.saveError && (
@@ -196,8 +222,10 @@ function ResultScreen({ mode, outcome, onRetry }) {
   );
 }
 
-function LessonRun({ mode, questions, noteId, level, title, onRestart }) {
+function LessonRun({ mode, questions, noteId, level, levels, title, onRestart }) {
   const { user } = useAuth();
+  const userDoc = useUserDoc();
+  const [refilling, setRefilling] = useState(false);
   const navigate = useNavigate();
   const [queue, setQueue] = useState(questions);
   const [pos, setPos] = useState(0);
@@ -225,14 +253,14 @@ function LessonRun({ mode, questions, noteId, level, title, onRestart }) {
       const perfect = missed.size === 0;
       const xp = XP.lesson + (perfect ? XP.perfect : 0);
       try {
-        const result = await finishLesson(user.uid, noteId, level, { perfect, xp });
+        const result = await finishLesson(user.uid, noteId, level, { perfect, xp, unitLevels: levels });
         setOutcome({ ...base, xp, result });
       } catch {
         setOutcome({ ...base, xp, saveError: true });
       }
     } else {
       try {
-        const result = await earnXp(user.uid, earned);
+        const result = await earnXp(user.uid, earned, { bones: BONES.practice, stats: { mistakesCleared: cleared } });
         setOutcome({ ...base, xp: earned, result });
       } catch {
         setOutcome({ ...base, xp: earned, saveError: true });
@@ -268,10 +296,6 @@ function LessonRun({ mode, questions, noteId, level, title, onRestart }) {
   const next = useCallback(() => {
     if (!checked) return;
     const wrong = !checked.correct;
-    if (mode === "lesson" && wrong && hearts <= 0) {
-      setPhase("failed");
-      return;
-    }
     let nextQueue = queue;
     if (mode === "lesson" && wrong) {
       // Missed questions come back at the end, freshly shuffled.
@@ -287,6 +311,8 @@ function LessonRun({ mode, questions, noteId, level, title, onRestart }) {
       setPhase("saving");
     } else {
       setPos(pos + 1);
+      // Out of hearts: stop here; a heart refill picks up at the next question.
+      if (mode === "lesson" && wrong && hearts <= 0) setPhase("failed");
     }
   }, [checked, hearts, item, mode, pos, q, queue]);
 
@@ -323,6 +349,27 @@ function LessonRun({ mode, questions, noteId, level, title, onRestart }) {
           <Buffalo mood="sad" size={150} />
           <h1>愛心用完了</h1>
           <p className="muted">別灰心！答錯的題目已經收進錯題本，再挑戰一次吧。</p>
+          {(userDoc?.inventory?.heartRefill ?? 0) > 0 && (
+            <button
+              className="button primary block lesson-action refill"
+              disabled={refilling}
+              onClick={async () => {
+                setRefilling(true);
+                try {
+                  if (await spendHeartRefill(user.uid)) {
+                    setHearts(HEARTS);
+                    setPhase("play");
+                  }
+                } catch {
+                  window.alert("沒有成功使用，請檢查網路後再試。");
+                } finally {
+                  setRefilling(false);
+                }
+              }}
+            >
+              💖 使用愛心補充繼續（還有 {userDoc.inventory.heartRefill} 個）
+            </button>
+          )}
           <button className="button primary block lesson-action" onClick={onRestart}>再挑戰一次</button>
           <Link to="/" className="button block">回到學習路線</Link>
         </div>
@@ -402,8 +449,13 @@ export default function Lesson({ mode = "lesson" }) {
       const notes = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
       const note = notes.find((n) => n.id === noteId);
       if (!note) throw new Error("找不到這份筆記。");
-      const qs = lessonQuestions(level, note, buildPool(notes));
-      return { questions: qs.map((q) => ({ q })), title: note.title || note.analysis?.title || "" };
+      const pool = buildPool(notes);
+      const qs = lessonQuestions(level, note, pool);
+      return {
+        questions: qs.map((q) => ({ q })),
+        levels: unitLevels(note, pool).map((l) => l.key),
+        title: note.title || note.analysis?.title || "",
+      };
     })().then(
       (s) => live && (s.questions.length ? setSetup(s) : setError(mode === "practice" ? "錯題本是空的，太厲害了！" : "這一關沒有題目。")),
       (e) => live && setError(e.message || "無法載入題目，請重新整理頁面。"),
@@ -434,6 +486,7 @@ export default function Lesson({ mode = "lesson" }) {
       questions={setup.questions}
       noteId={noteId}
       level={level}
+      levels={setup.levels ?? []}
       title={setup.title || levelTitle}
       onRestart={() => setRound((r) => r + 1)}
     />

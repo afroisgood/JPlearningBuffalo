@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./lib/auth.jsx";
 import { configured } from "./lib/firebase.js";
@@ -12,14 +13,28 @@ import NewNote from "./pages/NewNote.jsx";
 import NoteDetail from "./pages/NoteDetail.jsx";
 import Review from "./pages/Review.jsx";
 import Cards from "./pages/Cards.jsx";
+import Leaderboard from "./pages/Leaderboard.jsx";
+import Shop from "./pages/Shop.jsx";
+import Me from "./pages/Me.jsx";
 import Buffalo from "./components/Buffalo.jsx";
+import BadgeToast from "./components/BadgeToast.jsx";
+import { applyStreakFreeze } from "./lib/game.js";
 
 const NAV = [
   { to: "/", label: "學習", icon: "🐾", end: true },
   { to: "/notes", label: "筆記", icon: "📒" },
-  { to: "/review", label: "複習", icon: "🃏" },
-  { to: "/mistakes", label: "錯題本", icon: "📕" },
+  { to: "/rank", label: "排行榜", icon: "🏆" },
+  { to: "/shop", label: "商店", icon: "🦴" },
+  { to: "/me", label: "我的", icon: "🐶" },
 ];
+
+/** Spends streak freezes on days missed since the last visit. */
+function StreakKeeper({ uid }) {
+  useEffect(() => {
+    applyStreakFreeze(uid).catch(() => {});
+  }, [uid]);
+  return null;
+}
 
 function NavLinks({ className }) {
   return (
@@ -55,6 +70,8 @@ export default function App() {
 
   return (
     <UserDocProvider uid={user.uid}>
+      <StreakKeeper uid={user.uid} />
+      <BadgeToast quiet={inLesson} />
       {inLesson ? (
         <Routes>
           <Route path="/learn/:noteId/:level" element={<Lesson mode="lesson" />} />
@@ -82,6 +99,9 @@ export default function App() {
               <Route path="/review" element={<Review />} />
               <Route path="/cards" element={<Cards />} />
               <Route path="/mistakes" element={<Mistakes />} />
+              <Route path="/rank" element={<Leaderboard />} />
+              <Route path="/shop" element={<Shop />} />
+              <Route path="/me" element={<Me />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </main>

@@ -6,7 +6,9 @@ import { useAuth } from "../lib/auth.jsx";
 import { useUserDoc } from "../lib/userdoc.jsx";
 import { ensureCards, loadToday } from "../lib/cards.js";
 import { buildPool, unitLevels } from "../lib/lessons.js";
-import { levelDone, levelPerfect, setDailyGoal } from "../lib/game.js";
+import { checkBadges, levelDone, levelPerfect, setDailyGoal } from "../lib/game.js";
+import { doubleXpActive, newBadges } from "../lib/economy.js";
+import { useCountdown } from "./Shop.jsx";
 import { currentStreak, DAILY_GOALS, goalOf, todayXp } from "../lib/xp.js";
 import { addDays, dayKey } from "../lib/srs.js";
 import { STATUS_LABEL } from "../lib/constants.js";
@@ -21,19 +23,25 @@ function StatsBar({ uid, userDoc }) {
   const xp = todayXp(userDoc);
   const goal = goalOf(userDoc);
   const streak = currentStreak(userDoc);
+  const left = useCountdown(doubleXpActive(userDoc) ? userDoc.doubleXpUntil : null);
+  const freezes = userDoc.inventory?.streakFreeze ?? 0;
   return (
     <section className="stats">
       <div className={`stat-streak ${streak ? "lit" : ""}`} title="連續學習天數">
         <span className="stat-icon">🔥</span>
         <strong>{streak}</strong>
-        <span className="muted small">天</span>
+        <span className="muted small">天{freezes > 0 && ` 🧊${freezes}`}</span>
       </div>
+      <Link to="/shop" className="stat-bones" title="骨頭" data-testid="home-bones">
+        🦴 <strong>{userDoc.bones ?? 0}</strong>
+      </Link>
       <button className="stat-goal" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
         <div className="stat-goal-text">
           <span>今日目標</span>
           <strong>{Math.min(xp, goal)} / {goal} XP</strong>
         </div>
         <div className="meter"><div style={{ width: `${Math.min(100, (xp / goal) * 100)}%` }} /></div>
+        {left && <span className="active-timer small">⚡ 雙倍經驗中 {left}</span>}
       </button>
       {editing && (
         <div className="goal-picker">
@@ -67,7 +75,10 @@ function Greeting({ userDoc }) {
 
   let mood = "idle";
   let text;
-  if (!last) {
+  if (userDoc.freezeUsed?.on === today && last !== today) {
+    mood = "happy";
+    text = `你昨天沒來，我幫你用了 ${userDoc.freezeUsed.days} 個連勝保護 🧊 連續 ${streak} 天還在！今天要練習喔～`;
+  } else if (!last) {
     text = "はじめまして！我是巴福柔，陪你一起學日文 🐾";
   } else if (xp >= goal) {
     mood = "happy";
@@ -212,6 +223,12 @@ export default function Learn() {
     const pool = buildPool(notes ?? []);
     return (notes ?? []).map((note) => ({ note, levels: unitLevels(note, pool) }));
   }, [notes]);
+
+  // Badges that depend on the notes (e.g. 5 analyzed notes).
+  const notesDone = (notes ?? []).filter((n) => n.status === "done").length;
+  useEffect(() => {
+    if (userDoc && newBadges(userDoc, { notesDone }).length) checkBadges(user.uid, { notesDone }).catch(() => {});
+  }, [notesDone, userDoc, user.uid]);
 
   // The first unfinished level along the path.
   let current = null;

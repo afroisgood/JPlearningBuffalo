@@ -78,7 +78,7 @@ export default function Review() {
       setError("");
       try {
         const updated = await answerCard(user.uid, card, rating);
-        const { streak: s } = await earnXp(user.uid, XP.card);
+        const { streak: s } = await earnXp(user.uid, XP.card, { stats: { cards: 1 } });
         setStreak(s);
         setQueue((q) => {
           const rest = q.slice(1);

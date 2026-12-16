@@ -4,6 +4,9 @@
 // stays readable at icon size.
 //
 // mood: "idle" | "happy" | "cheer" | "sad" | "sleep" | "think"
+// outfit: { hat, acc } item ids; defaults to what the signed-in user wears.
+
+import { useUserDoc } from "../lib/userdoc.jsx";
 
 const FUR = "#1c1c21";
 const SHADE = "#101013";
@@ -95,6 +98,77 @@ function Mouth({ mood }) {
   );
 }
 
+// Outfits, drawn in head coordinates (head centred on 0,0, about 92 wide).
+const HATS = {
+  schoolCap: (
+    <g>
+      <path d="M-36 -42 C-34 -78 34 -78 36 -42 Z" fill="#f7c600" />
+      <path d="M-36 -42 C-34 -78 34 -78 36 -42" fill="none" stroke="#d9a800" strokeWidth="2" />
+      <path d="M-8 -74 Q0 -77 8 -74 L6 -43 L-6 -43 Z" fill="#ffd93b" opacity=".7" />
+      <path d="M-44 -40 Q0 -50 44 -40 Q42 -34 0 -40 Q-42 -34 -44 -40 Z" fill="#e0ad00" />
+    </g>
+  ),
+  hachimaki: (
+    <g>
+      <path d="M-45 -38 Q0 -56 45 -38 L46 -28 Q0 -46 -46 -28 Z" fill="#fff" stroke="#e7e0d6" strokeWidth="1" />
+      <circle cx="0" cy="-41" r="5.5" fill="#d93a2b" />
+      <path d="M44 -34 Q58 -40 62 -30 L56 -26 Q54 -32 46 -30 Z M44 -30 Q56 -24 54 -14 L48 -16 Q50 -22 44 -26 Z" fill="#fff" stroke="#e7e0d6" strokeWidth="1" />
+    </g>
+  ),
+  partyHat: (
+    <g transform="rotate(14 0 -50)">
+      <path d="M-18 -48 L2 -96 L20 -48 Z" fill="#4f86a8" />
+      <path d="M-11 -64 L13 -64 L16 -56 L-14 -56 Z M-5 -80 L8 -80 L10 -74 L-7 -74 Z" fill="#f0b429" />
+      <circle cx="2" cy="-97" r="6" fill="#e5484d" />
+      <path d="M-20 -48 Q2 -42 22 -48" stroke="#e5484d" strokeWidth="4" fill="none" strokeLinecap="round" />
+    </g>
+  ),
+  crown: (
+    <g>
+      <path d="M-26 -46 L-30 -78 L-14 -62 L0 -84 L14 -62 L30 -78 L26 -46 Z" fill="#f0b429" stroke="#c48a0c" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M-26 -50 L26 -50" stroke="#c48a0c" strokeWidth="2" />
+      <circle cx="0" cy="-60" r="4.5" fill="#e5484d" />
+      <circle cx="-15" cy="-56" r="3" fill="#4f86a8" />
+      <circle cx="15" cy="-56" r="3" fill="#4f86a8" />
+    </g>
+  ),
+};
+
+const ACCESSORIES = {
+  bowtie: (
+    <g>
+      <path d="M0 50 L-20 40 L-20 60 Z M0 50 L20 40 L20 60 Z" fill="#d93a2b" />
+      <path d="M-14 45 L-14 55 M14 45 L14 55" stroke="#a82a1f" strokeWidth="2" />
+      <rect x="-5" y="45" width="10" height="10" rx="3" fill="#b9473a" />
+    </g>
+  ),
+  glasses: (
+    <g fill="none" stroke="#c9a36b" strokeWidth="2.8">
+      <circle cx="-18" cy="-12" r="13" />
+      <circle cx="18" cy="-12" r="13" />
+      <path d="M-5 -13 Q0 -17 5 -13 M-31 -14 L-44 -18 M31 -14 L44 -18" />
+    </g>
+  ),
+  sunglasses: (
+    <g>
+      <path d="M-34 -22 H-3 V-12 Q-4 0 -18 0 Q-32 0 -34 -12 Z M34 -22 H3 V-12 Q4 0 18 0 Q32 0 34 -12 Z" fill="#0b0b0d" stroke="#5b5b66" strokeWidth="2" />
+      <path d="M-3 -18 H3 M-34 -20 L-45 -24 M34 -20 L45 -24" stroke="#5b5b66" strokeWidth="2.5" />
+      <path d="M-28 -17 L-20 -17 M10 -17 L18 -17" stroke="#fff" strokeWidth="2" opacity=".5" strokeLinecap="round" />
+    </g>
+  ),
+};
+
+/** One outfit item on its own, for shop previews. */
+export function OutfitIcon({ id, size = 48 }) {
+  const art = HATS[id] ?? ACCESSORIES[id];
+  const box = HATS[id] ? "-50 -100 100 64" : id === "bowtie" ? "-26 34 52 32" : "-48 -32 96 36";
+  return (
+    <svg viewBox={box} width={size} height={size} aria-hidden="true">
+      {art}
+    </svg>
+  );
+}
+
 const Sparkle = ({ x, y, s }) => (
   <path
     transform={`translate(${x} ${y}) scale(${s})`}
@@ -102,7 +176,10 @@ const Sparkle = ({ x, y, s }) => (
   />
 );
 
-export default function Buffalo({ mood = "idle", size = 96, className = "" }) {
+export default function Buffalo({ mood = "idle", size = 96, className = "", outfit, bg }) {
+  const userDoc = useUserDoc();
+  const wear = outfit === undefined ? userDoc?.outfit : outfit;
+  const background = bg ?? userDoc?.avatarColor ?? "#f6e5e1";
   const happy = mood === "happy" || mood === "cheer";
   return (
     <svg
@@ -113,8 +190,8 @@ export default function Buffalo({ mood = "idle", size = 96, className = "" }) {
       role="img"
       aria-label="巴福柔"
     >
-      <circle cx="100" cy="104" r="78" fill="#f6e5e1" />
-      <g className="buffalo-head" transform="translate(100 108) scale(1.18)">
+      <circle cx="100" cy="104" r="78" fill={background} />
+      <g className="buffalo-head" transform={wear?.hat ? "translate(100 120) scale(1.02)" : "translate(100 108) scale(1.18)"}>
         {/* white sticker edge */}
         <g stroke="#fff" strokeWidth="12" strokeLinejoin="round">
           <Ears mood={mood} fill="#fff" />
@@ -137,6 +214,9 @@ export default function Buffalo({ mood = "idle", size = 96, className = "" }) {
         <path d="M0 17 V22" stroke="#050506" strokeWidth="2.4" />
         <Mouth mood={mood} />
         {mood === "sad" && <path d="M31 -6 Q27 4 31 7 Q35 4 31 -6 Z" fill="#8fd0ff" />}
+        {wear?.acc && mood !== "sleep" && ACCESSORIES[wear.acc]}
+        {wear?.acc === "bowtie" && mood === "sleep" && ACCESSORIES.bowtie}
+        {wear?.hat && HATS[wear.hat]}
       </g>
       {mood === "sleep" && (
         <g fill="#7a706a" fontWeight="700" fontFamily="system-ui, sans-serif">
