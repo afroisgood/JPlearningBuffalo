@@ -36,7 +36,7 @@ Firestore Database →「開始集合」：
 每多一個家人或學生，就在 `allowlist` 裡新增一份文件，文件 ID 是他的 Gmail，`role` = `member`。
 刪除文件即取消權限。
 
-（選用）每日上限：建立集合 `config`、文件 ID `settings`、欄位 `dailyLimit`（number），例如 `10`。沒設定時預設每人每天 10 張。
+（選用）每日上限：建立集合 `config`、文件 ID `settings`、欄位 `dailyLimit`，類型選 **int64**，值例如 `10`。沒設定時預設每人每天 10 張。
 
 ## 5. 取得 Claude API 金鑰
 
