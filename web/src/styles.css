@@ -622,3 +622,211 @@ ruby rt { font-size: 0.58em; color: var(--muted); letter-spacing: -0.02em; }
 @media (max-width: 640px) {
   .stats .stat-goal { flex-basis: 100%; order: 3; }
 }
+
+/* ===== Theme: 昭和レトロ・電車路線 (Showa retro train line) =====
+   Cream paper, navy ink, signal red, mustard and teal. Cards have a solid
+   navy border and a hard offset shadow, like printed tickets and signs. */
+:root {
+  --paper: #f3e6c8;
+  --card: #fffaf0;
+  --ink: #1d2a4a;
+  --muted: #5b6478;
+  --line: #d9c9a4;
+  --accent: #d23c2a;
+  --accent-dark: #a82c1e;
+  --accent-soft: #f7d9cf;
+  --ok: #2a8c82;
+  --ok-soft: #d6efe9;
+  --warn-soft: #fbeccb;
+  --gold: #e8a93b;
+  --gold-soft: #fbeccb;
+  --mustard: #e8a93b;
+  --teal: #2a8c82;
+  --radius: 6px;
+  --shadow: 3px 3px 0 var(--ink);
+  font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Hiragino Sans", "Noto Sans JP",
+    "Microsoft JhengHei", sans-serif;
+}
+.retro-title, h1, .unit-banner h2, .brand-name, .lesson-ask {
+  font-family: "Dela Gothic One", "Noto Sans TC", sans-serif; font-weight: 400; letter-spacing: 0.03em;
+}
+h1 { text-shadow: 2px 2px 0 var(--mustard); }
+.icon { flex: none; display: block; }
+
+/* Boxes: ink border + hard shadow */
+.card, .note-card, .tile, .quiz-item, .flashcard, .mistake, .ranking li, .shop-item, .outfit,
+.badge-tile, .me-stats div, .stat-streak, .stat-bones, .stat-goal, .pending, .card-list li,
+.lesson-prompt, .result-card, .toast, .new-badge {
+  border: 2px solid var(--ink); box-shadow: var(--shadow); border-radius: var(--radius);
+}
+.note-card:hover, .tile:hover { outline: none; transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--ink); }
+.badge-tile.got { border-color: var(--ink); background: #fff3d1; }
+.outfit.worn { border-color: var(--teal); box-shadow: 3px 3px 0 var(--teal); }
+.ranking li.me { outline: 0; background: #fff3d1; }
+.alert { border: 2px solid var(--accent); }
+
+/* Buttons */
+.button { border: 2px solid var(--ink); border-radius: var(--radius); box-shadow: 2px 2px 0 var(--ink); font-weight: 700; }
+.button:hover:not(:disabled) { border-color: var(--ink); transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+.button:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: none; }
+.button.primary { background: var(--accent); border-color: var(--ink); }
+.button.price { background: var(--mustard); border-color: var(--ink); }
+.button.primary.refill { border-color: var(--ink); }
+.chip { border: 2px solid var(--ink); }
+.chip.active { background: var(--ink); color: var(--card); }
+.search, .field input { border: 2px solid var(--ink); border-radius: var(--radius); }
+.tab.active { border-bottom: 3px solid var(--accent); }
+
+/* Top bar: navy with a red / mustard / teal stripe */
+.topbar {
+  background: var(--ink); backdrop-filter: none; border-bottom: 0; color: var(--paper);
+  box-shadow: 0 5px 0 var(--accent), 0 10px 0 var(--mustard), 0 15px 0 var(--teal);
+  margin-bottom: 15px;
+}
+.brand { color: var(--paper); gap: 0.6rem; }
+.brand-dog circle:first-child { fill: var(--mustard); }
+.brand-text { display: flex; flex-direction: column; line-height: 1.1; }
+.brand-name { font-size: 1.3rem; text-shadow: 2px 2px 0 var(--accent); }
+.brand-sub { font-size: 0.6rem; letter-spacing: 0.32em; color: var(--mustard); margin-top: 3px; font-weight: 700; }
+.topnav a { display: flex; align-items: center; gap: 0.3rem; color: #c9c2ad; border-radius: 4px; }
+.topnav a:hover { color: var(--paper); }
+.topnav a.active { background: var(--mustard); color: var(--ink); font-weight: 700; }
+.topnav .nav-icon { width: 18px; height: 18px; margin: 0; }
+.topbar .link-button { color: #c9c2ad; }
+.topbar .link-button:hover { color: var(--paper); }
+.avatar { border: 2px solid var(--mustard); }
+@media (max-width: 640px) {
+  .bottomnav { background: var(--ink); border-top: 4px solid var(--accent); backdrop-filter: none; }
+  .bottomnav a { color: #c9c2ad; gap: 0.15rem; padding-top: 0.55rem; }
+  .bottomnav a.active { color: var(--mustard); font-weight: 900; }
+  .bottomnav .nav-icon { filter: none; opacity: 1; font-size: inherit; }
+}
+
+/* Mascot bubble */
+.bubble { border: 2px solid var(--ink); box-shadow: var(--shadow); border-radius: 10px; }
+.bubble::before { border-left: 2px solid var(--ink); border-bottom: 2px solid var(--ink); left: -8px; }
+
+/* Stats: streak / bones chips and the ticket */
+.stats { gap: 0.6rem; }
+.stat-streak, .stat-bones { padding: 0.4rem 0.8rem; font-weight: 900; }
+.stat-streak { background: var(--accent); color: #fffaf0; }
+.stat-streak:not(.lit) { background: var(--card); color: var(--muted); }
+.stat-streak:not(.lit) .stat-icon { filter: none; opacity: 1; }
+.stat-freeze { display: inline-flex; align-items: center; gap: 0.15rem; margin-left: 0.2rem; opacity: 0.9; }
+.stat-bones { background: var(--mustard); color: var(--ink); }
+.stat-goal.ticket {
+  flex-direction: row; gap: 0; padding: 0;
+  background: radial-gradient(circle at 0 50%, var(--paper) 9px, transparent 10px),
+    radial-gradient(circle at 100% 50%, var(--paper) 9px, transparent 10px), var(--card);
+}
+.ticket-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.45rem; padding: 0.7rem 0.9rem 0.7rem 1.2rem; border-right: 2px dashed var(--ink); }
+.stat-goal-text { align-items: center; gap: 0.5rem; color: var(--ink); }
+.stat-goal-text .retro-title { font-size: 1.05rem; }
+.ticket-stamp {
+  flex: none; font-size: 0.65rem; font-weight: 700; color: var(--accent); border: 1.5px solid var(--accent);
+  border-radius: 3px; padding: 0 0.3rem; line-height: 1.5;
+}
+.ticket-no { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.04em; }
+.ticket-side { flex: none; width: 5.2rem; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 0.6rem 0 0.3rem; }
+.ticket-side strong { font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 1.7rem; line-height: 1.1; }
+.ticket-side span { font-size: 0.75rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.meter.segmented { position: relative; display: block; height: 12px; border-radius: 2px; background: var(--line); }
+.meter.segmented span { display: block; height: 100%; border-radius: 0; background: var(--teal); transition: width 0.4s; }
+.meter.segmented::after {
+  content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(25% - 3px), var(--card) calc(25% - 3px) 25%);
+}
+.active-timer { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--accent-dark); }
+.goal-picker { border: 2px dashed var(--ink); border-radius: var(--radius); background: var(--card); }
+
+/* Review tiles as coloured signboards */
+.tile { color: var(--ink); }
+.tile-cards { background: var(--teal); color: #fffaf0; }
+.tile-cards .muted { color: rgb(255 250 240 / 85%); }
+.tile-mistakes { background: var(--mustard); }
+.tile-mistakes .muted { color: rgb(29 42 74 / 75%); }
+.tile strong { font-weight: 900; }
+
+/* Unit banner as a station name board (駅名標) */
+.unit-banner, .unit.finished .unit-banner {
+  padding: 0; overflow: hidden; color: var(--ink); background: var(--card); text-align: center;
+  border: 2px solid var(--ink); border-radius: 4px; box-shadow: var(--shadow);
+}
+.unit-label { justify-content: flex-start; padding: 0.5rem 0.75rem 0; color: var(--muted); font-weight: 700; font-size: 0.75rem; }
+.unit-label .level { border: 0; }
+.unit-no {
+  margin-left: auto; display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%;
+  background: var(--teal); color: #fffaf0; font-size: 0.7rem; font-weight: 900;
+}
+.unit-banner h2 { margin: 0.1rem 0 0; padding: 0 0.9rem 0.55rem; font-size: 1.4rem; line-height: 1.3; word-break: break-word; }
+.unit-title-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 0.6rem;
+  padding: 0.3rem 0.75rem; background: var(--teal); color: #fffaf0; font-size: 0.82rem; font-weight: 700;
+}
+.unit.finished .unit-title-row { background: var(--accent); }
+.unit-done { margin: 0; display: inline-flex; align-items: center; gap: 0.25rem; }
+.unit-note-link { border: 0; padding: 0; color: #fffaf0; font-weight: 700; }
+.unit-note-link:hover { text-decoration: underline; }
+
+/* Learning path as a vertical route map */
+.nodes { align-items: stretch; gap: 0; padding: 1.3rem 0 0 1.2rem; width: 100%; max-width: 420px; }
+.node-row { flex-direction: row; align-items: center; gap: 0.9rem; min-height: calc(var(--node) + 1.6rem); }
+.node-row:not(:last-child)::after {
+  content: ""; position: absolute; z-index: 0; left: calc(var(--node) / 2 - 5px); top: calc(50% + var(--node) / 2 - 4px);
+  width: 10px; height: calc(1.6rem + 8px); background: var(--line);
+}
+.node-row.passed:not(:last-child)::after { background: var(--accent); }
+.node {
+  position: relative; z-index: 1; flex: none; width: var(--node); height: var(--node);
+  font-family: "Dela Gothic One", sans-serif; font-weight: 400; font-size: 1.45rem;
+  border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink);
+}
+:root { --node: 58px; }
+.node.open { background: var(--card); color: var(--accent); border: 6px solid var(--accent); outline: 2px solid var(--ink); outline-offset: 0; box-shadow: 0 4px 0 var(--ink); }
+.node.done { background: var(--accent); color: #fffaf0; box-shadow: 0 4px 0 var(--ink); }
+.node.perfect { background: var(--mustard); color: var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.node.locked { background: var(--paper); color: #a8987a; border: 3px dashed #a8987a; box-shadow: none; }
+.node.add { background: var(--card); color: var(--accent); border: 3px dashed var(--accent); box-shadow: none; }
+.node.current { animation: ring 1.6s ease-in-out infinite; }
+@keyframes ring { 0%, 100% { box-shadow: 0 4px 0 var(--ink), 0 0 0 4px rgb(210 60 42 / 25%); } 50% { box-shadow: 0 4px 0 var(--ink), 0 0 0 9px rgb(210 60 42 / 8%); } }
+.node-label { margin: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; color: var(--ink); font-size: 0.95rem; }
+.station-name { font-weight: 900; }
+.station-name small { font-size: 0.75em; margin-left: 0.1em; color: var(--muted); }
+.node-row:has(.locked) .station-name { color: var(--muted); font-weight: 500; }
+.node-start {
+  position: static; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.1rem 0.55rem 0.1rem 0.25rem;
+  background: var(--ink); color: var(--mustard); border: 0; border-radius: 4px; font-size: 0.8rem; animation: none;
+}
+.node-start .train { animation: chug 1.2s ease-in-out infinite; }
+@keyframes chug { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+.node-buddy { position: static; margin-left: auto; }
+.unit-next { flex-direction: row; justify-content: flex-start; gap: 0.9rem; padding: 0.4rem 0 0 1.2rem; width: 100%; max-width: 420px; align-self: center; }
+.unit-next .node-label { font-weight: 700; }
+.unit-pending { padding: 0.8rem; border: 2px dashed var(--line); border-radius: var(--radius); }
+@media (prefers-reduced-motion: reduce) { .node-start .train { animation: none; } }
+
+/* Lesson screen */
+.lesson-progress { border: 2px solid var(--ink); border-radius: 4px; }
+.lesson-progress div { background: var(--teal); border-radius: 0; }
+.hearts { color: var(--accent); }
+.choice-btn, .piece, .match-btn { border: 2px solid var(--ink); border-bottom-width: 4px; border-radius: var(--radius); }
+.choice-btn.selected, .match-btn.selected { border-color: var(--teal); background: var(--ok-soft); }
+.choice-btn.correct { border-color: var(--teal); }
+.choice-btn.wrong, .match-btn.wrong { border-color: var(--accent); }
+.piece.used { border-color: var(--line); }
+.answer-line { border-bottom-color: var(--ink); }
+.lesson-footer, .feedback { border-top: 3px solid var(--ink); }
+.feedback.ok { background: var(--ok-soft); border-top-color: var(--teal); }
+.feedback.bad { background: var(--accent-soft); border-top-color: var(--accent); }
+.feedback.ok .lesson-action { border-color: var(--ink); }
+.result-card { border-color: var(--ink); }
+.result-card span { background: var(--mustard); color: var(--ink); }
+.result-card.acc span { background: var(--teal); color: #fffaf0; }
+.result-card.streak span { background: var(--accent); color: #fffaf0; }
+.result-card.bones span { background: #a87b4f; color: #fffaf0; }
+.xp-gain, .goal-reached { color: var(--accent-dark); }
+.progress { border: 2px solid var(--ink); border-radius: 3px; height: 10px; }
+.progress div { background: var(--teal); }
+.level-N4 { background: #4f86a8; }
+.tag { background: var(--ink); }
+.bone-balance { background: var(--mustard); border: 2px solid var(--ink); }
