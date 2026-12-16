@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { collection, getCountFromServer, onSnapshot, orderBy, query } from "firebase/firestore";
 import { db } from "../lib/firebase.js";
@@ -13,59 +13,57 @@ import { useCountdown } from "./Shop.jsx";
 import { currentStreak, DAILY_GOALS, goalOf, todayXp } from "../lib/xp.js";
 import { addDays, dayKey } from "../lib/srs.js";
 import { STATUS_LABEL } from "../lib/constants.js";
-import Buffalo, { BuffaloSays } from "../components/Buffalo.jsx";
-import Icon, { Train } from "../components/Icon.jsx";
+import { buddyLevel, mapHeight, nextLevel, railPoints, stationPoints, tufts, unitState } from "../lib/route.js";
+import Buffalo from "../components/Buffalo.jsx";
+import Icon from "../components/Icon.jsx";
 
-const LEVEL_ICON = { vocab: "あ", grammar: "文", quiz: "合" };
+const SEGMENTS = 10;
 
-function StatsBar({ uid, userDoc }) {
+/** Status bar: 巴福柔's level, streak, bones and today's EXP. */
+function Hud({ uid, userDoc }) {
   const [editing, setEditing] = useState(false);
   const xp = todayXp(userDoc);
   const goal = goalOf(userDoc);
   const streak = currentStreak(userDoc);
   const left = useCountdown(doubleXpActive(userDoc) ? userDoc.doubleXpUntil : null);
   const freezes = userDoc.inventory?.streakFreeze ?? 0;
+  const filled = Math.min(SEGMENTS, Math.floor((xp / goal) * SEGMENTS));
   return (
-    <section className="stats">
-      <div className={`stat-streak ${streak ? "lit" : ""}`} title="連續學習天數">
-        <Icon name="flame" size={18} className="stat-icon" />
-        <strong>{streak}</strong>
-        <span className="small">天</span>
-        {freezes > 0 && (
-          <span className="small stat-freeze" title="連勝保護">
-            <Icon name="snow" size={14} />
-            {freezes}
+    <section className="stats hud">
+      <div className="hud-row">
+        <span className="hud-name">
+          <span className="portrait small"><Buffalo size={34} mood="idle" bg="none" /></span>
+          巴福柔 <span className="hud-lv">Lv.{buddyLevel(userDoc)}</span>
+        </span>
+        <span className="hud-counters">
+          <span className={`stat-streak ${streak ? "lit" : ""}`} title="連續學習天數">
+            <Icon name="flame" size={18} className="ic-flame" />
+            <strong>{streak}</strong>
+            {freezes > 0 && (
+              <span className="stat-freeze" title="連勝保護">
+                <Icon name="snow" size={9} />
+                {freezes}
+              </span>
+            )}
           </span>
-        )}
+          <Link to="/shop" className="stat-bones" title="骨頭" data-testid="home-bones">
+            <Icon name="bone" size={22} /> <strong>{userDoc.bones ?? 0}</strong>
+          </Link>
+        </span>
       </div>
-      <Link to="/shop" className="stat-bones" title="骨頭" data-testid="home-bones">
-        <Icon name="bone" size={18} /> <strong>{userDoc.bones ?? 0}</strong>
-      </Link>
-      <button className="stat-goal ticket" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
-        <span className="ticket-main">
-          <span className="stat-goal-text">
-            <span className="retro-title">今日の目標</span>
-            <span className="ticket-stamp">本日限り有効</span>
-          </span>
-          <span className="meter segmented">
-            <span style={{ width: `${Math.min(100, (xp / goal) * 100)}%` }} />
-          </span>
-          {left ? (
-            <span className="active-timer small">
-              <Icon name="bolt" size={14} /> 雙倍經驗中 {left}
-            </span>
-          ) : (
-            <span className="ticket-no">學習線 ・ 1 日乘車券 ・ 點一下改目標</span>
-          )}
+      <button className="stat-goal" onClick={() => setEditing((v) => !v)} aria-expanded={editing} title="點一下改每日目標">
+        <span className="hud-exp-label">今日EXP</span>
+        <span className="exp-bar" aria-hidden="true">
+          {Array.from({ length: SEGMENTS }, (_, i) => <span key={i} className={i < filled ? "on" : ""} />)}
         </span>
-        <span className="ticket-side">
-          <strong>{Math.min(xp, goal)}</strong>
-          <span>/ {goal} XP</span>
-        </span>
+        <span className="ticket-side"><strong>{Math.min(xp, goal)}</strong><span>/ {goal} XP</span></span>
       </button>
+      {left && (
+        <span className="active-timer small"><Icon name="bolt" size={10} /> 雙倍經驗中 {left}</span>
+      )}
       {editing && (
         <div className="goal-picker">
-          <span className="muted small">每天想拿多少 XP？</span>
+          <span className="small">每天想拿多少 EXP？</span>
           <div className="chips">
             {DAILY_GOALS.map((g) => (
               <button
@@ -86,36 +84,41 @@ function StatsBar({ uid, userDoc }) {
   );
 }
 
-function Greeting({ userDoc }) {
+/** What 巴福柔 says in the dialog window: [mood, text]. */
+function greeting(userDoc, here, allDone) {
   const today = dayKey();
   const xp = todayXp(userDoc, today);
   const goal = goalOf(userDoc);
   const last = userDoc.lastStudyDate;
   const streak = currentStreak(userDoc, today);
 
-  let mood = "idle";
-  let text;
   if (userDoc.freezeUsed?.on === today && last !== today) {
-    mood = "happy";
-    text = `你昨天沒來，我幫你用了 ${userDoc.freezeUsed.days} 個連勝保護 🧊 連續 ${streak} 天還在！今天要練習喔～`;
-  } else if (!last) {
-    text = "はじめまして！我是巴福柔，陪你一起學日文 🐾";
-  } else if (xp >= goal) {
-    mood = "happy";
-    text = "今天的目標達成了！明天也要來喔～";
-  } else if (last !== today && last !== addDays(today, -1)) {
-    mood = "sleep";
-    text = "好久不見……我等你好久了。今天練習一下吧？";
-  } else if (last !== today) {
-    mood = "think";
-    text = `今天還沒練習喔！別讓 ${streak} 天的連續紀錄斷掉～`;
-  } else {
-    text = `再 ${goal - xp} XP 就達成今天的目標，がんばって！`;
+    return ["happy", `你昨天沒來，我幫你用了 ${userDoc.freezeUsed.days} 個連勝保護。連續 ${streak} 天還在！`];
   }
-  return <BuffaloSays mood={mood}>{text}</BuffaloSays>;
+  if (!last) return ["idle", "はじめまして！我是巴福柔，陪你一起學日文。"];
+  if (allDone) return ["cheer", `${xp >= goal ? "今天的目標達成了！" : ""}全線完成！新增筆記就能延伸路線。`];
+  if (xp >= goal) return ["happy", "今天的目標達成了！明天也要來喔～"];
+  if (last !== today && last !== addDays(today, -1)) return ["sleep", "好久不見……我等你好久了。今天練習一下吧？"];
+  if (last !== today) return ["think", `今天還沒練習喔！別讓 ${streak} 天的連續紀錄斷掉～`];
+  if (here) return ["idle", `「${here}」站到了！再 ${goal - xp} EXP 就達成今天的目標。`];
+  return ["idle", `再 ${goal - xp} EXP 就達成今天的目標，がんばって！`];
 }
 
-function ReviewTiles({ uid, refreshKey, studied }) {
+function MenuItem({ to, state, children, sub, testid, disabled, onClick }) {
+  const body = (
+    <>
+      <Icon name="cursor" size={14} className="menu-cursor" />
+      <span className="menu-text">{children}</span>
+      {sub ? <span className="menu-sub">{sub}</span> : null}
+    </>
+  );
+  if (disabled) return <span className="menu-item disabled" aria-disabled="true">{body}</span>;
+  if (onClick) return <button type="button" className="menu-item" onClick={onClick}>{body}</button>;
+  return <Link to={to} state={state} className="menu-item" data-testid={testid}>{body}</Link>;
+}
+
+/** The RPG dialog window: 巴福柔 talks, and a menu offers what to do next. */
+function Dialog({ uid, userDoc, units, current, refreshKey }) {
   const [today, setToday] = useState(null);
   const [mistakes, setMistakes] = useState(null);
   useEffect(() => {
@@ -126,105 +129,197 @@ function ReviewTiles({ uid, refreshKey, studied }) {
     );
   }, [uid, refreshKey]);
 
+  const unit = current && units.find((u) => u.note.id === current.noteId);
+  const level = unit?.levels.find((l) => l.key === current.level);
+  const title = unit && (unit.note.title || unit.note.analysis?.title || "（未命名筆記）");
+  const allDone = !current && units.some((u) => u.levels.length && u.note.status === "done");
+  const [mood, text] = greeting(userDoc, title, allDone);
+
   const cardCount = today ? today.due.length + today.newCards.length : null;
+  const cardSub =
+    cardCount === null
+      ? "…"
+      : cardCount
+        ? `今天 ${cardCount} 張`
+        : today.newTotal + today.due.length === 0 && !userDoc.lastStudyDate
+          ? "還沒有卡片"
+          : "今天完成了";
+
   return (
-    <section className="tiles">
-      <Link to="/review" className="tile tile-cards">
-        <Icon name="cards" size={26} className="tile-icon" />
-        <span className="tile-body">
-          <strong>單字卡複習</strong>
-          <span className="muted small">
-            {cardCount === null
-              ? "…"
-              : cardCount
-                ? `今天 ${cardCount} 張`
-                : today.newTotal + today.due.length === 0 && !studied
-                  ? "還沒有卡片"
-                  : "今天完成了 ✓"}
-          </span>
-        </span>
-      </Link>
-      <Link to="/mistakes" className="tile tile-mistakes">
-        <Icon name="mistakes" size={26} className="tile-icon" />
-        <span className="tile-body">
-          <strong>錯題本</strong>
-          <span className="muted small">
-            {mistakes === null ? "…" : mistakes ? `${mistakes} 題待練習` : "目前沒有錯題"}
-          </span>
-        </span>
-      </Link>
+    <section className="rpg-window dialog" aria-label="巴福柔說">
+      <div className="dialog-say">
+        <span className="portrait"><Buffalo size={58} mood={mood} bg="none" /></span>
+        <p>{text}</p>
+      </div>
+      <nav className="menu">
+        {units.length === 0 ? (
+          <MenuItem to="/new">新增第一份筆記</MenuItem>
+        ) : level ? (
+          <MenuItem
+            to={`/learn/${unit.note.id}/${level.key}`}
+            testid={`node-${unit.note.id}-${level.key}`}
+            sub={`L${units.indexOf(unit) + 1}`}
+          >
+            出發：{level.title}
+          </MenuItem>
+        ) : (
+          <MenuItem to="/new">新增筆記，延伸路線</MenuItem>
+        )}
+        <MenuItem to="/review" sub={cardSub}>複習單字卡</MenuItem>
+        <MenuItem to="/mistakes" sub={mistakes === null ? "…" : mistakes ? `${mistakes} 題待練習` : "目前沒有錯題"}>
+          錯題本
+        </MenuItem>
+      </nav>
     </section>
   );
 }
 
-function Unit({ index, note, levels, userDoc, current }) {
-  const title = note.title || note.analysis?.title || "（未命名筆記）";
-  const finished = levels.length > 0 && levels.every((l) => levelDone(userDoc, note.id, l.key));
-  return (
-    <section className={`unit ${finished ? "finished" : ""}`} id={`unit-${note.id}`}>
-      <header className="unit-banner">
-        <div className="unit-label">
-          第 {index + 1} 單元
-          {note.jlptLevels?.map((l) => <span key={l} className={`level level-${l}`}>{l}</span>)}
-          <span className="unit-no">L{index + 1}</span>
-        </div>
-        <h2>{title}</h2>
-        <div className="unit-title-row">
-          {finished ? <span className="unit-done"><Icon name="check" size={14} strokeWidth={3} /> 全線完成</span> : <span>學習線 各站停車</span>}
-          <Link to={`/notes/${note.id}`} className="unit-note-link">看筆記 →</Link>
-        </div>
-      </header>
+const HOUSE_COLOR = {
+  done: "#2a8c82",
+  perfect: "#e8a93b",
+  current: "#d23c2a",
+  open: "#1d2a4a",
+  pending: "#8a8f9c",
+  error: "#8a8f9c",
+  empty: "#8a8f9c",
+};
 
-      {note.status !== "done" ? (
-        <p className="unit-pending">
-          {note.status === "error" ? "分析失敗，" : `${STATUS_LABEL[note.status] ?? "處理中"}…完成後就能闖關。`}
-          {note.status === "error" && <Link to={`/notes/${note.id}`}>到筆記頁重新分析</Link>}
-        </p>
-      ) : levels.length === 0 ? (
-        <p className="unit-pending">這份筆記沒有可以出題的內容。</p>
-      ) : (
-        <ol className="nodes">
-          {levels.map((l, i) => {
-            const done = levelDone(userDoc, note.id, l.key);
-            const open = i === 0 || levelDone(userDoc, note.id, levels[i - 1].key);
-            const isCurrent = current?.noteId === note.id && current.level === l.key;
-            const state = done ? (levelPerfect(userDoc, note.id, l.key) ? "perfect" : "done") : open ? "open" : "locked";
-            const icon = done ? (
-              <Icon name={state === "perfect" ? "crown" : "check"} size={24} strokeWidth={3} />
-            ) : open ? (
-              LEVEL_ICON[l.key]
-            ) : (
-              <Icon name="lock" size={20} />
-            );
-            return (
-              <li key={l.key} className={`node-row ${done ? "passed" : ""}`}>
-                {state === "locked" ? (
-                  <span className={`node ${state}`} aria-label={`${l.title}（未解鎖）`}>{icon}</span>
-                ) : (
-                  <Link
-                    to={`/learn/${note.id}/${l.key}`}
-                    className={`node ${state} ${isCurrent ? "current" : ""}`}
-                    aria-label={l.title}
-                    data-testid={`node-${note.id}-${l.key}`}
-                  >
-                    {icon}
-                  </Link>
-                )}
-                <span className="node-label">
-                  <span className="station-name">{l.title}<small>駅</small></span>
-                  {isCurrent && (
-                    <span className="node-start">
-                      <Train size={28} /> 開始
-                    </span>
-                  )}
-                </span>
-                {isCurrent && <Buffalo mood="idle" size={64} className="node-buddy" />}
-              </li>
-            );
-          })}
-        </ol>
-      )}
+function stationMark(state) {
+  if (state === "done") return <Icon name="check" size={14} className="ic-ok" />;
+  if (state === "perfect") return <Icon name="crown" size={14} className="ic-gold" />;
+  if (state === "current") return <Icon name="star" size={14} className="ic-red" />;
+  if (state === "error") return <Icon name="warning" size={14} className="ic-red" />;
+  if (state === "pending") return <span className="blink">…</span>;
+  return null;
+}
+
+// Anchor a station at its point; its label may use the room on its open side.
+const at = (p) =>
+  p.x < 50
+    ? { left: `${p.x}%`, top: p.y, maxWidth: `calc(${100 - p.x}% + 6px)` }
+    : { right: `${100 - p.x}%`, top: p.y, maxWidth: `calc(${p.x}% + 6px)` };
+
+/** The route map: one station per note, joined by a stepped rail. */
+function RouteMap({ units, userDoc, current, onPick }) {
+  const n = units.length + 1; // + the "new station" at the end
+  const pts = stationPoints(n);
+  const height = mapHeight(n);
+  const reached = current ? units.findIndex((u) => u.note.id === current.noteId) : units.length;
+  const allRail = railPoints(pts);
+  const doneRail = railPoints(pts.slice(0, reached + 1));
+  const line = (p) => p.map(([x, y]) => `${x},${y}`).join(" ");
+  const grass = useMemo(() => tufts(n, height), [n, height]);
+  const last = pts[n - 1];
+
+  return (
+    <section className="route-map" style={{ height }} aria-label="學習路線圖">
+      {grass.map((t, i) => (
+        <span key={i} className="tuft" style={{ left: `${t.x}%`, top: t.y }}><Icon name="tuft" size={15} /></span>
+      ))}
+      <svg className="rails" viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden="true">
+        <polyline points={line(allRail)} className="rail-bed" vectorEffect="non-scaling-stroke" />
+        <polyline points={line(allRail)} className="rail-todo" vectorEffect="non-scaling-stroke" />
+        {reached > 0 && <polyline points={line(doneRail)} className="rail-done" vectorEffect="non-scaling-stroke" />}
+        <polyline points={line(allRail)} className="rail-ties" vectorEffect="non-scaling-stroke" />
+      </svg>
+
+      {units.map((u, i) => {
+        const state = unitState(u.note, u.levels, userDoc, current);
+        const title = u.note.title || u.note.analysis?.title || "（未命名筆記）";
+        return (
+          <div
+            key={u.note.id}
+            id={`unit-${u.note.id}`}
+            className={`station ${state} ${pts[i].x < 50 ? "left" : "right"}`}
+            style={at(pts[i])}
+          >
+            {state === "current" && (
+              <span className="station-buddy" aria-hidden="true">
+                <span className="buddy-arrow">▼</span>
+                <Buffalo size={52} mood="happy" bg="none" />
+              </span>
+            )}
+            <button type="button" className="station-hit" onClick={() => onPick(u.note.id)} aria-label={`L${i + 1} ${title}`}>
+              <span className="station-house" style={{ color: HOUSE_COLOR[state] }}>
+                <Icon name="station" size={36} />
+              </span>
+              <span className="station-label">
+                {stationMark(state)}
+                <span className="station-no">L{i + 1}</span>
+                <span className="station-title ja">{title}</span>
+              </span>
+            </button>
+          </div>
+        );
+      })}
+
+      <div className={`station add ${last.x < 50 ? "left" : "right"}`} style={at(last)}>
+        <Link to="/new" className="station-hit">
+          <span className="station-house"><Icon name="plus" size={21} /></span>
+          <span className="station-label">新站：新增筆記</span>
+        </Link>
+      </div>
     </section>
+  );
+}
+
+/** A station's levels, opened by tapping it on the map. */
+function StationSheet({ unit, index, userDoc, onClose }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    ref.current?.focus();
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const { note, levels } = unit;
+  const title = note.title || note.analysis?.title || "（未命名筆記）";
+  const next = nextLevel(note, levels, userDoc);
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <section
+        className="rpg-window sheet"
+        role="dialog"
+        aria-label={`L${index + 1} ${title}`}
+        tabIndex={-1}
+        ref={ref}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="sheet-head">
+          <span className="sheet-no">L{index + 1}</span>
+          <h2 className="ja">{title}</h2>
+          {note.jlptLevels?.map((l) => <span key={l} className={`level level-${l}`}>{l}</span>)}
+        </header>
+        {note.status !== "done" ? (
+          <p className="sheet-msg">
+            {note.status === "error" ? "分析失敗，到筆記頁可以重新分析。" : `${STATUS_LABEL[note.status] ?? "處理中"}…完成後就能闖關。`}
+          </p>
+        ) : levels.length === 0 ? (
+          <p className="sheet-msg">這份筆記沒有可以出題的內容。</p>
+        ) : (
+          <>
+            {!next && <p className="sheet-msg">這站三關都通過了！想再練可以重玩任何一關。</p>}
+            <nav className="menu">
+              {levels.map((l, i) => {
+                const done = levelDone(userDoc, note.id, l.key);
+                const open = i === 0 || levelDone(userDoc, note.id, levels[i - 1].key);
+                const sub = done ? (levelPerfect(userDoc, note.id, l.key) ? "全對" : "通過") : open ? "" : "未解鎖";
+                return (
+                  <MenuItem key={l.key} to={`/learn/${note.id}/${l.key}`} testid={`sheet-${note.id}-${l.key}`} disabled={!open} sub={sub}>
+                    {done ? "再玩" : "出發"}：{l.title}
+                  </MenuItem>
+                );
+              })}
+            </nav>
+          </>
+        )}
+        <nav className="menu">
+          <MenuItem to={`/notes/${note.id}`}>看筆記</MenuItem>
+          <MenuItem onClick={onClose}>關閉</MenuItem>
+        </nav>
+      </section>
+    </div>
   );
 }
 
@@ -234,6 +329,8 @@ export default function Learn() {
   const location = useLocation();
   const [notes, setNotes] = useState(null);
   const [error, setError] = useState("");
+  const [picked, setPicked] = useState(null);
+  const closeSheet = useCallback(() => setPicked(null), []);
   const scrolled = useRef(false);
 
   useEffect(() => {
@@ -265,17 +362,17 @@ export default function Learn() {
     if (userDoc && newBadges(userDoc, ctx).length) checkBadges(user.uid, ctx).catch(() => {});
   }, [notesDone, stationsTotal, stationsDone, userDoc, user.uid]);
 
-  // The first unfinished level along the path.
+  // The first unfinished level along the route.
   let current = null;
   for (const u of units) {
-    const next = u.levels.find((l) => !levelDone(userDoc, u.note.id, l.key));
+    const next = u.note.status === "done" && nextLevel(u.note, u.levels, userDoc);
     if (next) {
       current = { noteId: u.note.id, level: next.key };
       break;
     }
   }
 
-  // Scroll once to the unit asked for, or else to where the learner is.
+  // Scroll once to the station asked for, or else to where the learner is.
   const target = location.state?.focus ?? current?.noteId;
   useEffect(() => {
     if (scrolled.current || !notes || !userDoc || !target) return;
@@ -286,28 +383,23 @@ export default function Learn() {
   if (error) return <p className="error">{error}</p>;
   if (!notes || !userDoc) return <div className="spinner" />;
 
+  const pickedIndex = units.findIndex((u) => u.note.id === picked);
+
   return (
     <div className="learn">
-      <StatsBar uid={user.uid} userDoc={userDoc} />
-      <Greeting userDoc={userDoc} />
-      <ReviewTiles uid={user.uid} refreshKey={cardKey} studied={!!userDoc.lastStudyDate} />
-
+      <Hud uid={user.uid} userDoc={userDoc} />
       {units.length === 0 ? (
-        <div className="empty">
-          <p>還沒有任何單元。</p>
-          <p className="muted">拍一張日文筆記，或直接打字輸入，巴福柔會把它變成一個可以闖關的單元。</p>
-          <Link to="/new" className="button primary">新增第一份筆記</Link>
-        </div>
+        <section className="empty-map">
+          <Icon name="flag" size={28} />
+          <p>還沒有任何車站。</p>
+          <p className="small">拍一張日文筆記，或直接打字輸入，巴福柔會把它變成路線上的一站。</p>
+        </section>
       ) : (
-        <div className="path">
-          {units.map((u, i) => (
-            <Unit key={u.note.id} index={i} note={u.note} levels={u.levels} userDoc={userDoc} current={current} />
-          ))}
-          <section className="unit unit-next">
-            <Link to="/new" className="node add" aria-label="新增筆記"><Icon name="plus" size={26} strokeWidth={2.5} /></Link>
-            <span className="node-label">新增筆記，延伸下一段路線</span>
-          </section>
-        </div>
+        <RouteMap units={units} userDoc={userDoc} current={current} onPick={setPicked} />
+      )}
+      <Dialog uid={user.uid} userDoc={userDoc} units={units} current={current} refreshKey={cardKey} />
+      {pickedIndex >= 0 && (
+        <StationSheet unit={units[pickedIndex]} index={pickedIndex} userDoc={userDoc} onClose={closeSheet} />
       )}
     </div>
   );

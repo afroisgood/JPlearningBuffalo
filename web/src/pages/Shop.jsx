@@ -6,6 +6,7 @@ import { doubleXpActive, GACHA_OUTFITS, ITEMS, OUTFITS } from "../lib/economy.js
 import Buffalo, { OutfitIcon } from "../components/Buffalo.jsx";
 import Gacha from "../components/Gacha.jsx";
 import SoundToggle from "../components/SoundToggle.jsx";
+import Icon, { Bones, Medal } from "../components/Icon.jsx";
 
 /** "mm:ss" left on a running double-XP card. */
 export function useCountdown(until) {
@@ -50,7 +51,7 @@ export default function Shop() {
         <h1>骨頭商店</h1>
         <span className="shop-head-right">
           <SoundToggle />
-          <span className="bone-balance" data-testid="bones">🦴 {bones}</span>
+          <span className="bone-balance" data-testid="bones"><Bones size={18}>{bones}</Bones></span>
         </span>
       </div>
       <p className="muted small">過關、達成每日目標、拿到徽章都能得到骨頭。</p>
@@ -68,19 +69,19 @@ export default function Shop() {
           const active = item.id === "doubleXp" && doubleXpActive(userDoc);
           return (
             <li key={item.id} className="shop-item">
-              <span className="shop-icon">{item.icon}</span>
+              <Medal icon={item.icon} tier={2} size={52} />
               <div className="shop-body">
                 <strong>{item.name}</strong>
                 <span className="muted small">{item.desc}</span>
                 {item.max > 0 && <span className="small">目前持有 {have} / {item.max}</span>}
-                {active && left && <span className="small active-timer">⚡ 雙倍中，剩 {left}</span>}
+                {active && left && <span className="small active-timer"><Icon name="bolt" size={10} /> 雙倍中，剩 {left}</span>}
               </div>
               <button
                 className="button small price"
                 disabled={full || bones < item.price || busy === item.id}
                 onClick={() => run(item.id, () => buy(user.uid, item.id), `買到「${item.name}」了！`)}
               >
-                {full ? "已滿" : `🦴 ${item.price}`}
+                {full ? "已滿" : <Bones>{item.price}</Bones>}
               </button>
             </li>
           );
@@ -106,7 +107,7 @@ export default function Shop() {
                   disabled={bones < o.price || busy === o.id}
                   onClick={() => run(o.id, () => buy(user.uid, o.id), `巴福柔穿上「${o.name}」了！`)}
                 >
-                  🦴 {o.price}
+                  <Bones>{o.price}</Bones>
                 </button>
               ) : (
                 <button
@@ -129,7 +130,7 @@ export default function Shop() {
           const worn = userDoc.outfit?.[o.slot] === o.id;
           return (
             <li key={o.id} className={`outfit gacha-outfit ${worn ? "worn" : ""} ${owned ? "" : "unknown"}`}>
-              <span className={`outfit-stars r${o.rarity}`}>{"★".repeat(o.rarity)}</span>
+              <span className={`outfit-stars r${o.rarity}`} aria-label={`${o.rarity} 星`}>{Array.from({ length: o.rarity }, (_, i) => <Icon key={i} name="star" size={9} />)}</span>
               <OutfitIcon id={o.id} size={56} />
               <span className="outfit-name">{owned ? o.name : "？？？"}</span>
               {owned ? (

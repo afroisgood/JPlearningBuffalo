@@ -10,6 +10,7 @@ import { BADGES } from "../lib/economy.js";
 import { currentStreak } from "../lib/xp.js";
 import Buffalo from "../components/Buffalo.jsx";
 import ProfileForm from "../components/ProfileForm.jsx";
+import Icon, { Bones, Medal } from "../components/Icon.jsx";
 
 export default function Me() {
   const { user } = useAuth();
@@ -52,8 +53,8 @@ export default function Me() {
 
       <section className="me-stats">
         <div><strong>{userDoc.xp ?? 0}</strong><span>總經驗值</span></div>
-        <div><strong>🔥 {currentStreak(userDoc)}</strong><span>連續天數</span></div>
-        <div><strong>🦴 {userDoc.bones ?? 0}</strong><span>骨頭</span></div>
+        <div><strong><Icon name="flame" size={18} className="ic-flame" />{currentStreak(userDoc)}</strong><span>連續天數</span></div>
+        <div><strong><Icon name="bone" size={18} />{userDoc.bones ?? 0}</strong><span>骨頭</span></div>
         <div><strong>{s.lessons ?? 0}</strong><span>過關次數</span></div>
         <div><strong>{s.units ?? 0}</strong><span>完成單元</span></div>
         <div><strong>{s.cards ?? 0}</strong><span>單字卡複習</span></div>
@@ -67,10 +68,10 @@ export default function Me() {
           const got = userDoc.badges?.[b.id];
           return (
             <li key={b.id} className={`badge-tile ${got ? "got" : ""}`} title={b.desc}>
-              <span className="badge-icon">{got ? b.icon : "🔒"}</span>
+              <Medal icon={b.icon} tier={b.tier} locked={!got} size={48} />
               <strong>{b.name}</strong>
               <span className="muted small">{b.desc}</span>
-              <span className="small">{got ? `✓ ${got}` : `+${b.bones} 🦴`}</span>
+              <span className="small">{got ? <><Icon name="check" size={9} className="ic-ok" /> {got}</> : <Bones>+{b.bones}</Bones>}</span>
             </li>
           );
         })}

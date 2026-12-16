@@ -7,6 +7,7 @@ import { useAuth } from "../lib/auth.jsx";
 import { formatDate } from "../lib/dates.js";
 import { deleteNoteWithCards, ensureCards } from "../lib/cards.js";
 import { Ruby, RubyBlock, stripRuby } from "../components/Furigana.jsx";
+import Icon from "../components/Icon.jsx";
 
 const TABS = [
   { id: "notes", label: "整理筆記" },
@@ -161,7 +162,7 @@ function Analysis({ a, tab }) {
     );
   }
   if (tab === "corrections") {
-    if (!a.corrections.length) return <p className="muted">✓ 沒有發現錯誤。</p>;
+    if (!a.corrections.length) return <p className="muted"><Icon name="check" size={9} className="ic-ok" /> 沒有發現錯誤。</p>;
     return a.corrections.map((c, i) => (
       <section key={i} className="card correction">
         <div><span className="wrong-text">{c.original}</span> → <span className="right-text">{c.corrected}</span></div>
@@ -250,7 +251,7 @@ export default function NoteDetail() {
         <>
           {a.warnings?.length > 0 && (
             <div className="alert soft">
-              {a.warnings.map((w, i) => <p key={i}>⚠️ {w}</p>)}
+              {a.warnings.map((w, i) => <p key={i} className="warn-line"><Icon name="warning" size={18} /> {w}</p>)}
             </div>
           )}
           <nav className="tabs" role="tablist">
