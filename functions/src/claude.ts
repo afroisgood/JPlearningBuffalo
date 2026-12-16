@@ -19,6 +19,35 @@ export interface AnalyzeResult {
 /** Thrown for failures whose message is safe to show the user. */
 export class AnalysisError extends Error {}
 
+/** A message the user can act on, for any failure during analysis. */
+export function describeError(err: unknown): string {
+  if (err instanceof AnalysisError) return err.message;
+  if (err instanceof Anthropic.AuthenticationError) {
+    return "Claude API 金鑰無效或已作廢，請管理員重新設定金鑰。";
+  }
+  if (err instanceof Anthropic.PermissionDeniedError) {
+    return "這把 Claude API 金鑰沒有使用權限，請管理員檢查 Anthropic 帳戶。";
+  }
+  if (err instanceof Anthropic.RateLimitError) {
+    return "Claude 使用量暫時過多，請過幾分鐘再按「重新分析」。";
+  }
+  if (err instanceof Anthropic.APIConnectionError) {
+    return "連不上 Claude 服務，請稍後再按「重新分析」。";
+  }
+  if (err instanceof Anthropic.APIError) {
+    const msg = err.apiMessage ?? err.message;
+    if (/credit balance/i.test(msg)) {
+      return "Anthropic 帳戶餘額不足，請管理員到 console.anthropic.com 儲值。";
+    }
+    if (err.status !== undefined && err.status >= 500) {
+      return "Claude 服務暫時無法使用，請稍後再按「重新分析」。";
+    }
+    return `Claude 回傳錯誤（${err.status ?? "?"}）：${msg.slice(0, 300)}`;
+  }
+  const detail = err instanceof Error ? err.message : String(err);
+  return `分析時發生錯誤：${detail.slice(0, 300)}`;
+}
+
 export type Analyzer = (images: NoteImage[], title?: string) => Promise<AnalyzeResult>;
 
 export function createClaudeAnalyzer(apiKey: string): Analyzer {

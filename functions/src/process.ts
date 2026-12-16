@@ -1,5 +1,6 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
-import { AnalysisError, type Analyzer, type NoteImage } from "./claude.js";
+import { logger } from "firebase-functions";
+import { describeError, type Analyzer, type NoteImage } from "./claude.js";
 
 export const MAX_IMAGES_PER_NOTE = 6;
 export const DEFAULT_DAILY_LIMIT = 10;
@@ -141,11 +142,15 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
       updatedAt: FieldValue.serverTimestamp(),
     });
   } catch (err) {
-    console.error(`analysis failed for ${uid}/${noteId}`, err);
+    const message = describeError(err);
+    logger.error("analysis failed", {
+      uid,
+      noteId,
+      message,
+      error: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+    });
     // Give the quota back: the user did not get a result.
     await usageRef.set({ count: FieldValue.increment(-claim.images.length) }, { merge: true });
-    const message =
-      err instanceof AnalysisError ? err.message : "分析時發生錯誤，請稍後重試。";
     await fail(noteRef, "failed", message);
   }
 }

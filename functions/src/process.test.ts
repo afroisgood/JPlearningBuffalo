@@ -45,3 +45,24 @@ test("fake analysis matches the stored shape", async () => {
   assert.ok(isAnalysis(r.analysis));
   assert.equal(isAnalysis({ title: "x" }), false);
 });
+
+test("describeError explains Claude API failures", async () => {
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const { describeError, AnalysisError } = await import("./claude.js");
+  const body = (type: string, message: string) => ({ type: "error", error: { type, message } });
+  const gen = (status: number, type: string, message: string) =>
+    Anthropic.APIError.generate(status, body(type, message), undefined, new Headers());
+
+  assert.match(describeError(gen(401, "authentication_error", "invalid x-api-key")), /金鑰無效/);
+  assert.match(
+    describeError(gen(400, "invalid_request_error", "Your credit balance is too low to access the Anthropic API.")),
+    /餘額不足/,
+  );
+  assert.match(describeError(gen(429, "rate_limit_error", "slow down")), /使用量暫時過多/);
+  assert.match(describeError(gen(529, "overloaded_error", "Overloaded")), /暫時無法使用/);
+  const bad = describeError(gen(400, "invalid_request_error", "output_config.format: schema too complex"));
+  assert.match(bad, /Claude 回傳錯誤（400）/);
+  assert.match(bad, /schema too complex/);
+  assert.equal(describeError(new AnalysisError("自訂訊息")), "自訂訊息");
+  assert.match(describeError(new Error("boom")), /分析時發生錯誤：boom/);
+});
