@@ -6,14 +6,16 @@ import { db, storage } from "../lib/firebase.js";
 import { useAuth } from "../lib/auth.jsx";
 import { resizeImage } from "../lib/image.js";
 import { todayKey } from "../lib/dates.js";
-import { DEFAULT_DAILY_LIMIT, MAX_IMAGES } from "../lib/constants.js";
+import { DEFAULT_DAILY_LIMIT, MAX_IMAGES, MAX_TEXT_CHARS } from "../lib/constants.js";
 
 export default function NewNote() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const cameraInput = useRef(null);
   const galleryInput = useRef(null);
+  const [mode, setMode] = useState("photo"); // "photo" | "text"
   const [files, setFiles] = useState([]); // { file, url }
+  const [text, setText] = useState("");
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -60,11 +62,39 @@ export default function NewNote() {
       return next;
     });
 
+  const typed = mode === "text";
+  const textLength = text.trim().length;
+  // A typed note counts as one photo toward the daily limit.
+  const cost = typed ? 1 : files.length;
   const remaining = quota ? Math.max(0, quota.limit - quota.used) : null;
-  const overQuota = remaining !== null && files.length > remaining;
+  const overQuota = remaining !== null && cost > remaining;
+  const ready = typed ? textLength > 0 && textLength <= MAX_TEXT_CHARS : files.length > 0;
+
+  const submitText = async () => {
+    setError("");
+    const noteRef = doc(collection(db, "users", user.uid, "notes"));
+    try {
+      setBusy("儲存筆記…");
+      await setDoc(noteRef, {
+        status: "uploading",
+        source: "text",
+        text: text.trim(),
+        title: title.trim(),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await updateDoc(noteRef, { status: "queued", updatedAt: serverTimestamp() });
+      navigate(`/notes/${noteRef.id}`, { replace: true });
+    } catch {
+      deleteDoc(noteRef).catch(() => {});
+      setError("儲存失敗，請檢查網路後再試一次。");
+      setBusy("");
+    }
+  };
 
   const submit = async () => {
-    if (!files.length || busy) return;
+    if (!ready || busy) return;
+    if (typed) return submitText();
     setError("");
     const noteRef = doc(collection(db, "users", user.uid, "notes"));
     try {
@@ -101,6 +131,44 @@ export default function NewNote() {
         <h1>新增筆記</h1>
       </div>
 
+      <div className="mode-switch" role="tablist" aria-label="輸入方式">
+        <button
+          role="tab"
+          aria-selected={!typed}
+          className={`mode-tab ${!typed ? "active" : ""}`}
+          onClick={() => setMode("photo")}
+          disabled={!!busy}
+        >
+          拍照上傳
+        </button>
+        <button
+          role="tab"
+          aria-selected={typed}
+          className={`mode-tab ${typed ? "active" : ""}`}
+          onClick={() => setMode("text")}
+          disabled={!!busy}
+        >
+          打字輸入
+        </button>
+      </div>
+
+      {typed ? (
+        <label className="field note-text">
+          <span>筆記內容</span>
+          <textarea
+            value={text}
+            rows={12}
+            placeholder={"把筆記打在這裡，中日文混著寫也可以。例如：\n〜てしまう：（不小心）…了\n宿題を忘れてしまった。我把作業忘了。"}
+            onChange={(e) => setText(e.target.value)}
+            disabled={!!busy}
+            data-testid="note-text"
+          />
+          <span className={`muted small char-count ${textLength > MAX_TEXT_CHARS ? "error" : ""}`}>
+            {textLength} / {MAX_TEXT_CHARS} 字
+          </span>
+        </label>
+      ) : (
+      <>
       <div className="upload-actions">
         <button className="button big" onClick={() => cameraInput.current.click()} disabled={!!busy}>
           📷 拍照
@@ -151,6 +219,8 @@ export default function NewNote() {
           ))}
         </ol>
       )}
+      </>
+      )}
 
       <label className="field">
         <span>標題（選填，留空由 AI 命名）</span>
@@ -166,7 +236,7 @@ export default function NewNote() {
 
       {quota && (
         <p className={`muted small ${overQuota ? "error" : ""}`}>
-          今日還可以分析 {remaining} 張（每天 {quota.limit} 張）。
+          今日還可以分析 {remaining} 張（每天 {quota.limit} 張）。{typed && "一篇文字筆記算 1 張。"}
         </p>
       )}
       {error && <p className="error">{error}</p>}
@@ -174,9 +244,9 @@ export default function NewNote() {
       <button
         className="button primary block"
         onClick={submit}
-        disabled={!files.length || !!busy || overQuota}
+        disabled={!ready || !!busy || overQuota}
       >
-        {busy || `上傳並分析（${files.length} 張）`}
+        {busy || (typed ? "儲存並分析" : `上傳並分析（${files.length} 張）`)}
       </button>
     </>
   );

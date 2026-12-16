@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateKey, validImages, MAX_IMAGES_PER_NOTE } from "./process.js";
+import { dateKey, validImages, validText, MAX_IMAGES_PER_NOTE, MAX_TEXT_CHARS } from "./process.js";
+import { userText } from "./prompt.js";
 import { ANALYSIS_SCHEMA, isAnalysis } from "./schema.js";
 import { fakeAnalyzer } from "./fake.js";
 
@@ -24,6 +25,21 @@ test("validImages accepts only the note's own folder", () => {
   assert.equal(validImages(tooMany, "u1", "n1"), null);
 });
 
+test("validText trims and bounds typed notes", () => {
+  assert.equal(validText("  てしまう  "), "てしまう");
+  assert.equal(validText("   "), null);
+  assert.equal(validText(42), null);
+  assert.equal(validText("あ".repeat(MAX_TEXT_CHARS)), "あ".repeat(MAX_TEXT_CHARS));
+  assert.equal(validText("あ".repeat(MAX_TEXT_CHARS + 1)), null);
+});
+
+test("userText wraps typed notes in <note> tags", () => {
+  const typed = userText({ imageCount: 0, text: "〜てしまう\n宿題を忘れてしまった" }, "第12課");
+  assert.match(typed, /<note>\n〜てしまう\n宿題を忘れてしまった\n<\/note>/);
+  assert.match(typed, /「第12課」/);
+  assert.match(userText({ imageCount: 3 }, undefined), /共有 3 張照片/);
+});
+
 test("schema objects are strict and list every property as required", () => {
   const walk = (node: unknown): void => {
     if (!node || typeof node !== "object") return;
@@ -41,7 +57,7 @@ test("schema objects are strict and list every property as required", () => {
 });
 
 test("fake analysis matches the stored shape", async () => {
-  const r = await fakeAnalyzer([{ mediaType: "image/jpeg", base64: "" }]);
+  const r = await fakeAnalyzer({ images: [{ mediaType: "image/jpeg", base64: "" }] });
   assert.ok(isAnalysis(r.analysis));
   assert.equal(isAnalysis({ title: "x" }), false);
 });

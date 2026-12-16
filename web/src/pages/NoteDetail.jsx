@@ -231,13 +231,16 @@ export default function NoteDetail() {
       </div>
 
       <Photos images={note.images} />
+      {note.source === "text" && note.status !== "done" && note.text && (
+        <pre className="card transcript typed-note">{note.text}</pre>
+      )}
 
       {["uploading", "queued", "analyzing"].includes(note.status) && <Pending status={note.status} />}
 
       {note.status === "error" && (
         <div className="alert">
           <p>{note.errorMessage || "分析失敗。"}</p>
-          {note.errorCode !== "forbidden" && note.errorCode !== "invalid" && note.images?.length > 0 && (
+          {note.errorCode !== "forbidden" && note.errorCode !== "invalid" && (note.images?.length > 0 || note.source === "text") && (
             <button className="button primary small" onClick={retry}>重新分析</button>
           )}
         </div>

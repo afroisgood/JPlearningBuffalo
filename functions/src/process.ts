@@ -3,6 +3,8 @@ import { logger } from "firebase-functions";
 import { describeError, type Analyzer, type NoteImage } from "./claude.js";
 
 export const MAX_IMAGES_PER_NOTE = 6;
+/** Longest typed note, in characters. */
+export const MAX_TEXT_CHARS = 8000;
 export const DEFAULT_DAILY_LIMIT = 10;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
@@ -48,6 +50,13 @@ export function validImages(value: unknown, uid: string, noteId: string): Stored
   return value as StoredImage[];
 }
 
+/** A typed note's text, trimmed, or null if it is empty or too long. */
+export function validText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const text = value.trim();
+  return text.length >= 1 && text.length <= MAX_TEXT_CHARS ? text : null;
+}
+
 async function fail(ref: FirebaseFirestore.DocumentReference, code: string, message: string) {
   await ref.update({
     status: "error",
@@ -59,7 +68,8 @@ async function fail(ref: FirebaseFirestore.DocumentReference, code: string, mess
 
 /**
  * Analyzes a note whose status is "queued": checks the allowlist and daily
- * limit, sends its photos to Claude and stores the result on the note.
+ * limit, sends its photos (or typed text) to Claude and stores the result on
+ * the note. A typed note counts as one photo toward the daily limit.
  */
 export async function processQueuedNote(deps: Deps, uid: string, noteId: string): Promise<void> {
   const { db } = deps;
@@ -85,20 +95,25 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
     ]);
     if (!note.exists || note.get("status") !== "queued") return { kind: "skip" as const };
 
-    const images = validImages(note.get("images"), uid, noteId);
-    if (!images) {
+    const typed = note.get("source") === "text";
+    const images = typed ? [] : validImages(note.get("images"), uid, noteId);
+    const text = typed ? validText(note.get("text")) : null;
+    if (!images || (typed && !text)) {
       tx.update(noteRef, {
         status: "error",
         errorCode: "invalid",
-        errorMessage: `照片資料有誤，每篇筆記需有 1 到 ${MAX_IMAGES_PER_NOTE} 張照片。`,
+        errorMessage: typed
+          ? `文字筆記需要 1 到 ${MAX_TEXT_CHARS} 個字。`
+          : `照片資料有誤，每篇筆記需有 1 到 ${MAX_IMAGES_PER_NOTE} 張照片。`,
         updatedAt: FieldValue.serverTimestamp(),
       });
       return { kind: "skip" as const };
     }
+    const cost = typed ? 1 : images.length;
 
     const limit = Number(settings.get("dailyLimit") ?? DEFAULT_DAILY_LIMIT);
     const used = Number(usage.get("count") ?? 0);
-    if (used + images.length > limit) {
+    if (used + cost > limit) {
       tx.update(noteRef, {
         status: "error",
         errorCode: "limit",
@@ -108,14 +123,20 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
       return { kind: "skip" as const };
     }
 
-    tx.set(usageRef, { count: used + images.length }, { merge: true });
+    tx.set(usageRef, { count: used + cost }, { merge: true });
     tx.update(noteRef, {
       status: "analyzing",
       errorCode: FieldValue.delete(),
       errorMessage: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
-    return { kind: "claimed" as const, images, title: note.get("title") as string | undefined };
+    return {
+      kind: "claimed" as const,
+      images,
+      text,
+      cost,
+      title: note.get("title") as string | undefined,
+    };
   });
 
   if (claim.kind === "skip") return;
@@ -128,7 +149,9 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
       })),
     );
 
-    const result = await deps.analyzer(images, claim.title?.trim() || undefined);
+    const result = await deps.analyzer({ images, text: claim.text ?? undefined }, claim.title?.trim() || undefined);
+    // A typed note's "transcript" is simply what the user typed.
+    if (claim.text) result.analysis.transcript = claim.text;
 
     await noteRef.update({
       status: "done",
@@ -150,7 +173,7 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
       error: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
     });
     // Give the quota back: the user did not get a result.
-    await usageRef.set({ count: FieldValue.increment(-claim.images.length) }, { merge: true });
+    await usageRef.set({ count: FieldValue.increment(-claim.cost) }, { merge: true });
     await fail(noteRef, "failed", message);
   }
 }

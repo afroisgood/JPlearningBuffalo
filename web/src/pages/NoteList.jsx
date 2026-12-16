@@ -7,12 +7,20 @@ import { useAuth } from "../lib/auth.jsx";
 import { JLPT_LEVELS, STATUS_LABEL } from "../lib/constants.js";
 import { formatDate } from "../lib/dates.js";
 import { ensureCards } from "../lib/cards.js";
+import Icon from "../components/Icon.jsx";
 
-function Thumb({ path }) {
+function Thumb({ path, typed }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     if (path) getDownloadURL(ref(storage, path)).then(setUrl, () => setUrl(null));
   }, [path]);
+  if (typed) {
+    return (
+      <div className="thumb thumb-text" aria-hidden="true">
+        <Icon name="notes" size={30} />
+      </div>
+    );
+  }
   return <div className="thumb">{url && <img src={url} alt="" loading="lazy" />}</div>;
 }
 
@@ -81,8 +89,8 @@ export default function NoteList() {
       {notes?.length === 0 && (
         <div className="empty">
           <p>還沒有筆記。</p>
-          <p className="muted">拍一張日文筆記上傳，AI 會幫你整理文法和單字。</p>
-          <Link to="/new" className="button primary">上傳第一份筆記</Link>
+          <p className="muted">拍一張日文筆記或直接打字輸入，AI 會幫你整理文法和單字。</p>
+          <Link to="/new" className="button primary">新增第一份筆記</Link>
         </div>
       )}
       {notes?.length > 0 && shown.length === 0 && <p className="muted">沒有符合條件的筆記。</p>}
@@ -91,12 +99,13 @@ export default function NoteList() {
         {shown.map((n) => (
           <li key={n.id}>
             <Link to={`/notes/${n.id}`} className="note-card">
-              <Thumb path={n.images?.[0]?.path} />
+              <Thumb path={n.images?.[0]?.path} typed={n.source === "text"} />
               <div className="note-card-body">
                 <div className="note-card-title">{n.title || "（未命名筆記）"}</div>
                 <div className="note-card-meta">
                   <span>{formatDate(n.createdAt)}</span>
                   {n.images?.length > 1 && <span>{n.images.length} 張</span>}
+                  {n.source === "text" && <span>文字筆記</span>}
                   {n.jlptLevels?.map((l) => (
                     <span key={l} className={`level level-${l}`}>{l}</span>
                   ))}
