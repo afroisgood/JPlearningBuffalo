@@ -24,6 +24,21 @@ service cloud.firestore {
       allow read: if allowlisted();
     }
 
+    // leaderboard/{uid}: public nickname, avatar and XP. Every member can
+    // read it; each member writes only their own entry.
+    match /leaderboard/{uid} {
+      allow read: if allowlisted();
+      allow delete: if owner(uid);
+      allow create, update: if owner(uid)
+        && request.resource.data.keys().hasOnly(
+             ["nickname", "avatarColor", "outfit", "xp", "xpWeek", "xpWeekKey", "streak", "lastStudyDate", "updatedAt"])
+        && request.resource.data.nickname is string
+        && request.resource.data.nickname.size() >= 1
+        && request.resource.data.nickname.size() <= 12
+        && request.resource.data.xp is int
+        && request.resource.data.xpWeek is int;
+    }
+
     match /users/{uid} {
       allow read, write: if owner(uid);
 
