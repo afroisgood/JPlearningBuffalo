@@ -170,12 +170,56 @@ export function chunkSentence(text, min = 3) {
 function wordBank(sentence, extras, rng) {
   const pieces = chunkSentence(sentence, 2);
   if (!pieces) return null;
-  const want = pieces.length >= 4 ? 0 : pieces.length === 3 ? 1 : 2;
+  const want = wrongPiecesFor(pieces.length);
   const used = new Set(pieces.map(normalizeJa));
   const answerText = normalizeJa(sentence);
   const wrong = pickDistractors("", [extras], want, rng, (c) => c, (c) => used.has(normalizeJa(c)) || answerText.includes(normalizeJa(c)));
   if (pieces.length + wrong.length < 3) return null;
   return shufflePieces([...pieces, ...wrong], rng);
+}
+
+/** How many wrong pieces go with a sentence of `n` pieces. */
+const wrongPiecesFor = (n) => (n >= 4 ? 0 : n === 3 ? 1 : 2);
+
+/**
+ * The pieces (in order) that spell out `answer`, or null. Tries the longest
+ * pieces first, so a wrong piece that is a substring is not taken by mistake.
+ */
+function answerPieces(pieces, answer) {
+  const target = normalizeJa(answer);
+  const norm = pieces.map(normalizeJa);
+  const order = pieces.map((_, i) => i).sort((a, b) => norm[b].length - norm[a].length);
+  const used = new Array(pieces.length).fill(false);
+  const path = [];
+  const walk = (at) => {
+    if (at === target.length) return true;
+    for (const i of order) {
+      if (used[i] || !norm[i] || !target.startsWith(norm[i], at)) continue;
+      used[i] = true;
+      path.push(i);
+      if (walk(at + norm[i].length)) return true;
+      used[i] = false;
+      path.pop();
+    }
+    return false;
+  };
+  return walk(0) ? path : null;
+}
+
+/**
+ * A sentence-order question with no more wrong pieces than a new one would
+ * have. Questions saved in the mistake book before the word bank was fixed
+ * can hold dozens of wrong pieces; they are cut back here.
+ */
+export function trimReorder(q, rng = Math.random) {
+  if (q?.kind !== "reorder" || !Array.isArray(q.pieces)) return q;
+  const right = answerPieces(q.pieces, q.answer ?? "");
+  if (!right) return q;
+  const want = wrongPiecesFor(right.length);
+  if (q.pieces.length <= right.length + want) return q;
+  const keep = new Set(right);
+  const rest = shuffle(q.pieces.map((_, i) => i).filter((i) => !keep.has(i)), rng).slice(0, want);
+  return { ...q, pieces: [...right, ...rest].map((i) => q.pieces[i]) };
 }
 
 /** Phrases from other sentences, used as wrong word-bank pieces. */
