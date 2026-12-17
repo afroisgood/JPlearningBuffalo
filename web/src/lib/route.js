@@ -1,5 +1,7 @@
 // Layout and state for the pixel route map on the learning page (pure).
 
+import { dayKey } from "./srs.js";
+
 const levelDone = (userDoc, noteId, level) => !!userDoc?.lessons?.[noteId]?.[level]?.done;
 const levelPerfect = (userDoc, noteId, level) => !!userDoc?.lessons?.[noteId]?.[level]?.perfect;
 
@@ -63,4 +65,14 @@ export function tufts(n, height) {
   const count = Math.max(3, n * 2);
   for (let i = 0; i < count; i++) out.push({ x: 4 + rand() * 88, y: 12 + rand() * (height - 30) });
   return out;
+}
+
+/**
+ * Whether any level was passed today. A level just passed may not have its
+ * server time yet, so a missing time counts as today.
+ */
+export function passedLevelToday(userDoc, today = dayKey()) {
+  return Object.values(userDoc?.lessons ?? {}).some((unit) =>
+    Object.values(unit ?? {}).some((l) => l?.done && (!l.at?.toDate || dayKey(l.at.toDate()) === today)),
+  );
 }
