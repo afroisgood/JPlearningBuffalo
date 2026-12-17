@@ -27,6 +27,7 @@ const GRIDS = {
   tuft: ["X...X", "X.X.X", ".XXX."],
   flag: ["XXXXX..", "XooooX.", "XoooooX", "XooooX.", "XXXXX..", "X......", "X......", "X......"],
   crown: ["X...X...X", "XX.XXX.XX", "XXXXXXXXX", "XoXXoXXoX", "XXXXXXXXX", "XXXXXXXXX"],
+  pencil: ["......XX", ".....XoX", "....XoX.", "...XoX..", "..XoX...", ".XoX....", "XXX.....", "XX......"],
   plus: ["..XXX..", "..XXX..", "XXXXXXX", "XXXXXXX", "XXXXXXX", "..XXX..", "..XXX.."],
   snow: [
     "....X....", ".X..X..X.", "..X.X.X..", "...XXX...", "XXXXXXXXX",
