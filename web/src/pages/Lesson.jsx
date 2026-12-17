@@ -10,6 +10,7 @@ import {
   lessonQuestions,
   shuffle,
   shufflePieces,
+  trimReorder,
   unitLevels,
 } from "../lib/lessons.js";
 import {
@@ -586,7 +587,7 @@ export default function Lesson({ mode = "lesson" }) {
       if (mode === "practice") {
         const entries = (await loadMistakes(user.uid)).slice(0, PRACTICE_SIZE).reverse();
         const questions = entries.map((entry) => {
-          const q = entry.question;
+          const q = trimReorder(entry.question);
           const fresh = q.kind === "choice" ? { ...q, choices: shuffle(q.choices) } : q.kind === "reorder" ? { ...q, pieces: shufflePieces(q.pieces) } : q;
           return { q: fresh, entry };
         });

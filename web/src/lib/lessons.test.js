@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  blankWord, buildPool, chunkSentence, isChoiceCorrect, isReorderCorrect, lessonQuestions, posKey, seededRandom, unitLevels,
+  blankWord, buildPool, chunkSentence, isChoiceCorrect, isReorderCorrect, lessonQuestions, posKey, seededRandom, trimReorder, unitLevels,
 } from "./lessons.js";
 import { isTypedCorrect } from "./kana.js";
 import { normalizeJa, rubyReading, stripRuby } from "./ruby.js";
@@ -174,4 +174,27 @@ test("unitLevels leaves out empty levels and unfinished notes", () => {
   assert.equal(q.choices.length, 4, "a one-word note borrows wrong choices");
   assert.equal(q.prompt, "ねこ", "the meaning question shows the reading, not 猫");
   assert.deepEqual(unitLevels({ id: "n3", status: "queued" }, pool), []);
+});
+
+test("trimReorder cuts an old flooded word bank down to the sentence and a few wrong pieces", () => {
+  const answer = "｜映画館《えいがかん》で｜見《み》るのが｜好《す》きです";
+  const right = ["｜映画館《えいがかん》で", "見るのが", "好きです"];
+  const wrong = ["映画館は", "一本", "場所です", "私にとって", "無数", "急ぐしかない", "彼に", "見る", "好き"];
+  const q = { kind: "reorder", answer, pieces: [...wrong.slice(0, 4), right[2], ...wrong.slice(4), right[0], right[1]] };
+  const out = trimReorder(q, () => 0.3);
+  // Three right pieces get one wrong piece, like a new question.
+  assert.equal(out.pieces.length, 4);
+  for (const p of right) assert.ok(out.pieces.includes(p));
+  assert.ok(wrong.includes(out.pieces.find((p) => !right.includes(p))));
+  assert.equal(out.answer, answer);
+});
+
+test("trimReorder leaves a fine question and other kinds alone", () => {
+  const fine = { kind: "reorder", answer: "AB C", pieces: ["C", "AB", "X"] };
+  assert.equal(trimReorder(fine), fine);
+  const choice = { kind: "choice", choices: ["a", "b"] };
+  assert.equal(trimReorder(choice), choice);
+  // Pieces that cannot spell the answer: unchanged rather than broken.
+  const odd = { kind: "reorder", answer: "ZZZ", pieces: ["A", "B", "C", "D", "E", "F"] };
+  assert.equal(trimReorder(odd), odd);
 });
