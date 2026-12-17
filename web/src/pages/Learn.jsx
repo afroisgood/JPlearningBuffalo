@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { collection, getCountFromServer, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, getCountFromServer } from "firebase/firestore";
 import { db } from "../lib/firebase.js";
 import { useAuth } from "../lib/auth.jsx";
 import { useUserDoc } from "../lib/userdoc.jsx";
-import { ensureCards, loadToday } from "../lib/cards.js";
+import { loadToday } from "../lib/cards.js";
+import { useNotes } from "../lib/notes.jsx";
 import { buildPool, unitLevels } from "../lib/lessons.js";
 import { stampContext, stationStamps } from "../lib/stamps.js";
 import { checkBadges, levelDone, levelPerfect, setDailyGoal } from "../lib/game.js";
 import { doubleXpActive, newBadges } from "../lib/economy.js";
-import { useCountdown } from "./Shop.jsx";
+import { useCountdown } from "../lib/countdown.js";
 import { currentStreak, DAILY_GOALS, goalOf, todayXp } from "../lib/xp.js";
 import { addDays, dayKey } from "../lib/srs.js";
 import { STATUS_LABEL } from "../lib/constants.js";
@@ -327,27 +328,13 @@ export default function Learn() {
   const { user } = useAuth();
   const userDoc = useUserDoc();
   const location = useLocation();
-  const [notes, setNotes] = useState(null);
-  const [error, setError] = useState("");
+  const { notes, error } = useNotes();
   const [picked, setPicked] = useState(null);
   const closeSheet = useCallback(() => setPicked(null), []);
   const scrolled = useRef(false);
 
-  useEffect(() => {
-    const q = query(collection(db, "users", user.uid, "notes"), orderBy("createdAt", "asc"));
-    return onSnapshot(
-      q,
-      (snap) => setNotes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => setError("無法載入筆記，請重新整理頁面。"),
-    );
-  }, [user.uid]);
-
-  // Turn finished notes into flashcards (including notes from before cards existed).
+  // Changes when cards are added, so today's review counts are reloaded.
   const cardKey = (notes ?? []).map((n) => `${n.id}:${n.cardCount ?? ""}`).join(",");
-  useEffect(() => {
-    (notes ?? []).forEach((n) => ensureCards(user.uid, n).catch(() => {}));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardKey, user.uid]);
 
   const units = useMemo(() => {
     const pool = buildPool(notes ?? []);

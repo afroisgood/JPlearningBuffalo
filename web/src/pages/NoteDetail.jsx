@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
-import { getDownloadURL, ref } from "firebase/storage";
-import { db, storage } from "../lib/firebase.js";
+import { db } from "../lib/firebase.js";
+import { photoUrl } from "../lib/storage.js";
 import { useAuth } from "../lib/auth.jsx";
 import { formatDate } from "../lib/dates.js";
-import { deleteNoteWithCards, ensureCards } from "../lib/cards.js";
+import { deleteNoteWithCards } from "../lib/cards.js";
 import { Ruby, RubyBlock, stripRuby } from "../components/Furigana.jsx";
 import Icon from "../components/Icon.jsx";
 
@@ -21,7 +21,11 @@ const TABS = [
 function Photos({ images }) {
   const [urls, setUrls] = useState([]);
   useEffect(() => {
-    Promise.all((images ?? []).map((i) => getDownloadURL(ref(storage, i.path)).catch(() => null))).then(setUrls);
+    let live = true;
+    Promise.all((images ?? []).map((i) => photoUrl(i.path).catch(() => null))).then((u) => live && setUrls(u));
+    return () => {
+      live = false;
+    };
   }, [images]);
   if (!images?.length) return null;
   return (
@@ -38,6 +42,15 @@ function Photos({ images }) {
     </div>
   );
 }
+
+/**
+ * An analysis that has run longer than this has stopped (the server gives up
+ * after 9 minutes). Must match the stale time in firestore.rules.
+ */
+const STUCK_MS = 15 * 60 * 1000;
+
+const isStuck = (note, now = Date.now()) =>
+  note.status === "analyzing" && note.updatedAt?.toMillis && now - note.updatedAt.toMillis() > STUCK_MS;
 
 function Pending({ status }) {
   const text = {
@@ -197,10 +210,6 @@ export default function NoteDetail() {
     [user.uid, noteId],
   );
 
-  useEffect(() => {
-    if (note) ensureCards(user.uid, note).catch(() => {});
-  }, [note, user.uid]);
-
   if (note === undefined) return <div className="spinner" />;
   if (note === null) {
     return (
@@ -219,6 +228,7 @@ export default function NoteDetail() {
   };
 
   const a = note.analysis;
+  const stuck = isStuck(note);
 
   return (
     <>
@@ -236,7 +246,14 @@ export default function NoteDetail() {
         <pre className="card transcript typed-note">{note.text}</pre>
       )}
 
-      {["uploading", "queued", "analyzing"].includes(note.status) && <Pending status={note.status} />}
+      {["uploading", "queued", "analyzing"].includes(note.status) && !stuck && <Pending status={note.status} />}
+
+      {stuck && (
+        <div className="alert">
+          <p>分析好像中斷了，已經超過 15 分鐘沒有結果。可以重新分析，或刪除這篇筆記。</p>
+          <button className="button primary small" onClick={retry}>重新分析</button>
+        </div>
+      )}
 
       {note.status === "error" && (
         <div className="alert">
@@ -286,7 +303,7 @@ export default function NoteDetail() {
       )}
 
       <div className="danger-zone">
-        <button className="link-button danger" onClick={remove} disabled={note.status === "analyzing"}>
+        <button className="link-button danger" onClick={remove} disabled={note.status === "analyzing" && !stuck}>
           刪除這篇筆記
         </button>
       </div>
