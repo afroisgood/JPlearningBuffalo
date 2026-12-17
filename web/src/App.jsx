@@ -7,7 +7,6 @@ import { NotesProvider } from "./lib/notes.jsx";
 import Login from "./pages/Login.jsx";
 import NoAccess from "./pages/NoAccess.jsx";
 import Learn from "./pages/Learn.jsx";
-
 import Buffalo from "./components/Buffalo.jsx";
 import BadgeToast from "./components/BadgeToast.jsx";
 import Icon from "./components/Icon.jsx";
