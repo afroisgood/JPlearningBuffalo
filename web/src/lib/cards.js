@@ -94,6 +94,28 @@ export async function deleteNoteWithCards(uid, noteId) {
   await batch.commit();
 }
 
+/** Longest note title, in characters. */
+export const MAX_TITLE = 80;
+
+/**
+ * Renames a note, and the note title its flashcards and mistake-book entries
+ * show. Throws with a message the user can read.
+ */
+export async function renameNote(uid, noteId, title) {
+  const name = (title ?? "").trim().replace(/\s+/g, " ");
+  if (!name) throw new Error("名稱不能空白。");
+  if ([...name].length > MAX_TITLE) throw new Error(`名稱最多 ${MAX_TITLE} 個字。`);
+  const [cards, mistakes] = await Promise.all([
+    getDocs(query(cardsCol(uid), where("noteId", "==", noteId))),
+    getDocs(query(collection(db, "users", uid, "mistakes"), where("noteId", "==", noteId))),
+  ]);
+  const batch = writeBatch(db);
+  batch.update(doc(db, "users", uid, "notes", noteId), { title: name, updatedAt: serverTimestamp() });
+  [...cards.docs, ...mistakes.docs].forEach((d) => batch.update(d.ref, { noteTitle: name }));
+  await batch.commit();
+  return name;
+}
+
 /** Today's review: due cards first, then new cards up to the daily limit. */
 export async function loadToday(uid) {
   const today = dayKey();

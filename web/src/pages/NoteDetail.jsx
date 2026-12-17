@@ -5,7 +5,7 @@ import { db } from "../lib/firebase.js";
 import { photoUrl } from "../lib/storage.js";
 import { useAuth } from "../lib/auth.jsx";
 import { formatDate } from "../lib/dates.js";
-import { deleteNoteWithCards } from "../lib/cards.js";
+import { deleteNoteWithCards, MAX_TITLE, renameNote } from "../lib/cards.js";
 import { Ruby, RubyBlock, stripRuby } from "../components/Furigana.jsx";
 import Icon from "../components/Icon.jsx";
 
@@ -194,6 +194,67 @@ function Analysis({ a, tab }) {
   return <pre className="card transcript">{a.transcript}</pre>;
 }
 
+/** The note's title, with a button that turns it into a field for renaming. */
+function NoteTitle({ uid, note, locked }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const shown = note.title || note.analysis?.title || "";
+
+  const start = () => {
+    setValue(shown);
+    setError("");
+    setEditing(true);
+  };
+  const save = async (e) => {
+    e.preventDefault();
+    if (value.trim() === shown) return setEditing(false);
+    setSaving(true);
+    setError("");
+    try {
+      await renameNote(uid, note.id, value);
+      setEditing(false);
+    } catch (err) {
+      setError(err.message?.includes("名稱") ? err.message : "改名失敗，請檢查網路後再試一次。");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (editing) {
+    return (
+      <form className="title-edit" onSubmit={save}>
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => e.key === "Escape" && setEditing(false)}
+          maxLength={MAX_TITLE}
+          aria-label="筆記名稱"
+          autoFocus
+          disabled={saving}
+        />
+        <div className="title-edit-actions">
+          <button className="button primary small" disabled={saving || !value.trim()}>{saving ? "儲存中…" : "儲存"}</button>
+          <button type="button" className="button small" onClick={() => setEditing(false)} disabled={saving}>取消</button>
+        </div>
+        {error && <p className="error small">{error}</p>}
+      </form>
+    );
+  }
+  return (
+    <div className="title-row">
+      <h1>{shown || "（未命名筆記）"}</h1>
+      {!locked && (
+        <button className="title-rename" onClick={start} aria-label="改名稱" title="改名稱" data-testid="rename-note">
+          <Icon name="pencil" size={16} />
+          <span>改名</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 export default function NoteDetail() {
   const { noteId } = useParams();
   const { user } = useAuth();
@@ -234,7 +295,7 @@ export default function NoteDetail() {
     <>
       <Link to="/notes" className="back">← 筆記列表</Link>
       <div className="note-head">
-        <h1>{note.title || "（未命名筆記）"}</h1>
+        <NoteTitle uid={user.uid} note={note} locked={note.status === "analyzing" && !stuck} />
         <div className="note-card-meta">
           <span>{formatDate(note.createdAt)}</span>
           {note.jlptLevels?.map((l) => <span key={l} className={`level level-${l}`}>{l}</span>)}
