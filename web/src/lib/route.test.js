@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buddyLevel, mapHeight, nextLevel, railPoints, ROW, stationPoints, TOP, unitState } from "./route.js";
+import { buddyLevel, mapHeight, nextLevel, passedLevelToday, railPoints, ROW, stationPoints, TOP, unitState } from "./route.js";
 
 const LV = [{ key: "vocab" }, { key: "grammar" }, { key: "quiz" }];
 const note = (id, status = "done") => ({ id, status });
@@ -35,4 +35,14 @@ test("next level and buddy level", () => {
   assert.equal(nextLevel(note("a"), LV, u).key, "grammar");
   assert.equal(buddyLevel(u), 3);
   assert.equal(buddyLevel(null), 1);
+});
+
+test("passedLevelToday looks for a level passed today", () => {
+  const at = (iso) => ({ toDate: () => new Date(iso) });
+  const today = "2026-12-17";
+  assert.equal(passedLevelToday({}, today), false);
+  assert.equal(passedLevelToday({ lessons: { n1: { vocab: { done: true, at: at("2026-12-16T03:00:00Z") } } } }, today), false);
+  assert.equal(passedLevelToday({ lessons: { n1: { vocab: { done: true, at: at("2026-12-17T03:00:00Z") } } } }, today), true);
+  // Just passed: the server time is not back yet.
+  assert.equal(passedLevelToday({ lessons: { n1: { vocab: { done: true, at: null } } } }, today), true);
 });

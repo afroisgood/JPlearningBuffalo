@@ -14,7 +14,7 @@ import { useCountdown } from "../lib/countdown.js";
 import { currentStreak, DAILY_GOALS, goalOf, todayXp } from "../lib/xp.js";
 import { addDays, dayKey } from "../lib/srs.js";
 import { STATUS_LABEL } from "../lib/constants.js";
-import { buddyLevel, mapHeight, nextLevel, railPoints, stationPoints, tufts, unitState } from "../lib/route.js";
+import { buddyLevel, mapHeight, nextLevel, passedLevelToday, railPoints, stationPoints, tufts, unitState } from "../lib/route.js";
 import Buffalo from "../components/Buffalo.jsx";
 import Icon from "../components/Icon.jsx";
 
@@ -118,8 +118,8 @@ function MenuItem({ to, state, children, sub, testid, disabled, onClick }) {
   return <Link to={to} state={state} className="menu-item" data-testid={testid}>{body}</Link>;
 }
 
-/** The RPG dialog window: 巴福柔 talks, and a menu offers what to do next. */
-function Dialog({ uid, userDoc, units, current, refreshKey }) {
+/** Today's flashcards and the mistake-book size, reloaded when cards are added. */
+function useTodayWork(uid, refreshKey) {
   const [today, setToday] = useState(null);
   const [mistakes, setMistakes] = useState(null);
   useEffect(() => {
@@ -129,25 +129,88 @@ function Dialog({ uid, userDoc, units, current, refreshKey }) {
       () => setMistakes(null),
     );
   }, [uid, refreshKey]);
+  return { today, mistakes };
+}
 
+/** Today's to-do list at the top of the home page; finished items are ticked. */
+function TodayTasks({ userDoc, units, current, work }) {
+  const { today, mistakes } = work;
+  const xp = todayXp(userDoc);
+  const goal = goalOf(userDoc);
+  const unit = current && units.find((u) => u.note.id === current.noteId);
+  const level = unit?.levels.find((l) => l.key === current.level);
+  const passed = passedLevelToday(userDoc);
+
+  const tasks = [];
+  if (level) {
+    tasks.push({
+      id: "lesson",
+      to: `/learn/${unit.note.id}/${level.key}`,
+      label: passed ? "再闖一關" : "闖一關",
+      sub: `L${units.indexOf(unit) + 1} ${level.title}`,
+      done: passed,
+    });
+  } else if (units.length === 0) {
+    tasks.push({ id: "lesson", to: "/new", label: "新增第一份筆記", sub: "變成第一站", done: false });
+  } else {
+    tasks.push({ id: "lesson", to: "/new", label: "新增筆記", sub: "全線完成，延伸路線", done: passed });
+  }
+  if (today) {
+    const left = today.due.length + today.newCards.length;
+    const hasCards = left > 0 || today.newTotal > 0 || !!userDoc.stats?.cards;
+    if (hasCards) {
+      tasks.push({ id: "cards", to: "/review", label: "複習單字卡", sub: left ? `還有 ${left} 張` : "今天複習完了", done: left === 0 });
+    }
+  }
+  if (mistakes) tasks.push({ id: "mistakes", to: "/mistakes", label: "練習錯題", sub: `${mistakes} 題`, done: false });
+  tasks.push({
+    id: "goal",
+    to: level ? `/learn/${unit.note.id}/${level.key}` : "/review",
+    label: "達成每日目標",
+    sub: `${Math.min(xp, goal)} / ${goal} XP`,
+    done: xp >= goal,
+  });
+
+  const doneCount = tasks.filter((t) => t.done).length;
+  return (
+    <section className="today-tasks" aria-label="今日任務">
+      <h2 className="tasks-head">
+        今日任務
+        <span className={`tasks-count ${doneCount === tasks.length ? "all" : ""}`}>{doneCount} / {tasks.length}</span>
+      </h2>
+      <ul className="task-list">
+        {tasks.map((t) => (
+          <li key={t.id}>
+            <Link to={t.to} className={`task ${t.done ? "done" : ""}`} data-testid={`task-${t.id}`}>
+              <span className="task-box" aria-hidden="true">{t.done && <Icon name="check" size={14} />}</span>
+              <span className="task-label">
+                {t.label}
+                <span className="visually-hidden">{t.done ? "（已完成）" : ""}</span>
+              </span>
+              <span className="task-sub">{t.sub}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The RPG dialog window: 巴福柔 talks and offers the next step. */
+function Dialog({ userDoc, units, current }) {
   const unit = current && units.find((u) => u.note.id === current.noteId);
   const level = unit?.levels.find((l) => l.key === current.level);
   const title = unit && (unit.note.title || unit.note.analysis?.title || "（未命名筆記）");
   const allDone = !current && units.some((u) => u.levels.length && u.note.status === "done");
   const [mood, text] = greeting(userDoc, title, allDone);
 
-  const cardCount = today ? today.due.length + today.newCards.length : null;
-  const cardSub =
-    cardCount === null
-      ? "…"
-      : cardCount
-        ? `今天 ${cardCount} 張`
-        : today.newTotal + today.due.length === 0 && !userDoc.lastStudyDate
-          ? "還沒有卡片"
-          : "今天完成了";
-
   return (
     <section className="rpg-window dialog" aria-label="巴福柔說">
+      {level && (
+        <Link to="/new" className="dialog-new" data-testid="home-new-note">
+          <Icon name="plus" size={12} /> 新增筆記
+        </Link>
+      )}
       <div className="dialog-say">
         <span className="portrait"><Buffalo size={58} mood={mood} bg="none" /></span>
         <p>{text}</p>
@@ -166,10 +229,6 @@ function Dialog({ uid, userDoc, units, current, refreshKey }) {
         ) : (
           <MenuItem to="/new">新增筆記，延伸路線</MenuItem>
         )}
-        <MenuItem to="/review" sub={cardSub}>複習單字卡</MenuItem>
-        <MenuItem to="/mistakes" sub={mistakes === null ? "…" : mistakes ? `${mistakes} 題待練習` : "目前沒有錯題"}>
-          錯題本
-        </MenuItem>
       </nav>
     </section>
   );
@@ -335,6 +394,7 @@ export default function Learn() {
 
   // Changes when cards are added, so today's review counts are reloaded.
   const cardKey = (notes ?? []).map((n) => `${n.id}:${n.cardCount ?? ""}`).join(",");
+  const work = useTodayWork(user.uid, cardKey);
 
   const units = useMemo(() => {
     const pool = buildPool(notes ?? []);
@@ -375,6 +435,7 @@ export default function Learn() {
   return (
     <div className="learn">
       <Hud uid={user.uid} userDoc={userDoc} />
+      <TodayTasks userDoc={userDoc} units={units} current={current} work={work} />
       {units.length === 0 ? (
         <section className="empty-map">
           <Icon name="flag" size={28} />
@@ -384,7 +445,7 @@ export default function Learn() {
       ) : (
         <RouteMap units={units} userDoc={userDoc} current={current} onPick={setPicked} />
       )}
-      <Dialog uid={user.uid} userDoc={userDoc} units={units} current={current} refreshKey={cardKey} />
+      <Dialog userDoc={userDoc} units={units} current={current} />
       {pickedIndex >= 0 && (
         <StationSheet unit={units[pickedIndex]} index={pickedIndex} userDoc={userDoc} onClose={closeSheet} />
       )}
