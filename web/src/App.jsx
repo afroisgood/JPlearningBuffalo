@@ -92,7 +92,7 @@ export default function App() {
               <Link to="/" className="brand">
                 <Buffalo size={38} className="brand-dog" />
                 <span className="brand-text">
-                  <span className="brand-name">日文筆記本</span>
+                  <span className="brand-name">巴福柔日語線</span>
                   <span className="brand-sub">NIHONGO LINE</span>
                 </span>
               </Link>

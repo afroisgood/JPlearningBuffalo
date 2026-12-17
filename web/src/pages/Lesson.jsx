@@ -247,7 +247,7 @@ function ResultScreen({ mode, outcome, onRetry, station }) {
 
       <div className="result-ticket" data-testid="result-ticket">
         <div className="rt-top">
-          <span>日文筆記本線</span>
+          <span>巴福柔日語線</span>
           <span>乗車記録</span>
         </div>
         <div className="rt-station">
