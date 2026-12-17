@@ -1,4 +1,4 @@
-# 日文筆記本 JPlearningBuffalo
+# 巴福柔日語線 JPlearningBuffalo
 
 拍下日文學習筆記，AI（Claude）自動辨識、整理、分析文法與單字，並產生練習題。
 使用 Google 帳號登入，只有白名單成員可以使用。

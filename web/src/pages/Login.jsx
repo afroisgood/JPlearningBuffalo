@@ -20,7 +20,7 @@ export default function Login() {
   return (
     <main className="center-page login">
       <Buffalo mood="happy" size={130} />
-      <h1>日文筆記本</h1>
+      <h1>巴福柔日語線</h1>
       <p className="muted">拍下日文筆記，AI 幫你整理文法和單字，再和巴福柔一起闖關複習。</p>
       <button className="button primary google" onClick={onClick}>
         <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
