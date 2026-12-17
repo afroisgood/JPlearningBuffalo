@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { collection, deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
-import { ref, uploadBytes } from "firebase/storage";
-import { db, storage } from "../lib/firebase.js";
+import { db } from "../lib/firebase.js";
+import { uploadJpeg } from "../lib/storage.js";
 import { useAuth } from "../lib/auth.jsx";
 import { resizeImage } from "../lib/image.js";
 import { todayKey } from "../lib/dates.js";
@@ -107,14 +107,23 @@ export default function NewNote() {
         updatedAt: serverTimestamp(),
       });
 
-      const images = [];
+      // Shrink photos one at a time (a full-size photo takes a lot of memory)
+      // and upload each in the background while the next one is shrunk.
+      let sent = 0;
+      const uploads = [];
+      setBusy(`上傳照片 0 / ${files.length}…`);
       for (let i = 0; i < files.length; i++) {
-        setBusy(`上傳照片 ${i + 1} / ${files.length}…`);
         const blob = await resizeImage(files[i].file);
         const path = `users/${user.uid}/notes/${noteRef.id}/${i}.jpg`;
-        await uploadBytes(ref(storage, path), blob, { contentType: "image/jpeg" });
-        images.push({ path, contentType: "image/jpeg" });
+        const upload = uploadJpeg(path, blob).then(() => {
+          sent += 1;
+          setBusy(`上傳照片 ${sent} / ${files.length}…`);
+          return { path, contentType: "image/jpeg" };
+        });
+        upload.catch(() => {}); // reported by Promise.all below, even if a later photo fails first
+        uploads.push(upload);
       }
+      const images = await Promise.all(uploads);
 
       await updateDoc(noteRef, { images, status: "queued", updatedAt: serverTimestamp() });
       navigate(`/notes/${noteRef.id}`, { replace: true });

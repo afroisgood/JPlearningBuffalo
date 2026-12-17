@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, getDocs, orderBy, query } from "firebase/firestore";
-import { db } from "../lib/firebase.js";
-import { useAuth } from "../lib/auth.jsx";
+import { useNotes } from "../lib/notes.jsx";
 import { useUserDoc } from "../lib/userdoc.jsx";
 import { stationStamps } from "../lib/stamps.js";
 import StampBook from "../components/StampBook.jsx";
@@ -13,22 +11,11 @@ import ProfileForm from "../components/ProfileForm.jsx";
 import Icon, { Bones, Medal } from "../components/Icon.jsx";
 
 export default function Me() {
-  const { user } = useAuth();
   const userDoc = useUserDoc();
   const [editing, setEditing] = useState(false);
-  const [notes, setNotes] = useState(null);
+  const { notes, error } = useNotes();
 
-  useEffect(() => {
-    let live = true;
-    getDocs(query(collection(db, "users", user.uid, "notes"), orderBy("createdAt", "asc"))).then(
-      (snap) => live && setNotes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => live && setNotes([]),
-    );
-    return () => {
-      live = false;
-    };
-  }, [user.uid]);
-  const stamps = useMemo(() => (notes ? stationStamps(notes, userDoc) : null), [notes, userDoc]);
+  const stamps = useMemo(() => (notes || error ? stationStamps(notes ?? [], userDoc) : null), [notes, error, userDoc]);
 
   if (!userDoc) return <div className="spinner" />;
 

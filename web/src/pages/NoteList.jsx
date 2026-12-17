@@ -1,18 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, onSnapshot, orderBy, query } from "firebase/firestore";
-import { getDownloadURL, ref } from "firebase/storage";
-import { db, storage } from "../lib/firebase.js";
-import { useAuth } from "../lib/auth.jsx";
+import { photoUrl } from "../lib/storage.js";
+import { useNotes } from "../lib/notes.jsx";
 import { JLPT_LEVELS, STATUS_LABEL } from "../lib/constants.js";
 import { formatDate } from "../lib/dates.js";
-import { ensureCards } from "../lib/cards.js";
 import Icon from "../components/Icon.jsx";
 
 function Thumb({ path, typed }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
-    if (path) getDownloadURL(ref(storage, path)).then(setUrl, () => setUrl(null));
+    if (path) photoUrl(path).then(setUrl, () => setUrl(null));
   }, [path]);
   if (typed) {
     return (
@@ -25,27 +22,10 @@ function Thumb({ path, typed }) {
 }
 
 export default function NoteList() {
-  const { user } = useAuth();
-  const [notes, setNotes] = useState(null);
-  const [error, setError] = useState("");
+  const { notes: oldestFirst, error } = useNotes();
+  const notes = useMemo(() => oldestFirst && [...oldestFirst].reverse(), [oldestFirst]);
   const [level, setLevel] = useState("all");
   const [search, setSearch] = useState("");
-
-  // Turn finished notes into flashcards (including notes from before cards existed).
-  const cardKey = (notes ?? []).map((n) => `${n.id}:${n.cardCount ?? ""}`).join(",");
-  useEffect(() => {
-    (notes ?? []).forEach((n) => ensureCards(user.uid, n).catch(() => {}));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardKey, user.uid]);
-
-  useEffect(() => {
-    const q = query(collection(db, "users", user.uid, "notes"), orderBy("createdAt", "desc"));
-    return onSnapshot(
-      q,
-      (snap) => setNotes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      () => setError("無法載入筆記，請重新整理頁面。"),
-    );
-  }, [user.uid]);
 
   const term = search.trim().toLowerCase();
   const shown = (notes ?? []).filter(

@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { collection, getDocs } from "firebase/firestore";
-import { db } from "../lib/firebase.js";
 import { useAuth } from "../lib/auth.jsx";
+import { useNotes } from "../lib/notes.jsx";
 import {
   buildPool,
   isChoiceCorrect,
@@ -572,8 +571,15 @@ export default function Lesson({ mode = "lesson" }) {
   const [setup, setSetup] = useState(null);
   const [error, setError] = useState("");
   const [round, setRound] = useState(0);
+  // The shared note list; read once per round so the questions don't change
+  // under the learner when a note is updated in the background.
+  const { notes: liveNotes, error: notesError } = useNotes();
+  const notesRef = useRef(liveNotes);
+  notesRef.current = liveNotes;
+  const notesReady = liveNotes !== null || !!notesError;
 
   useEffect(() => {
+    if (mode !== "practice" && !notesReady) return;
     let live = true;
     setSetup(null);
     (async () => {
@@ -586,9 +592,8 @@ export default function Lesson({ mode = "lesson" }) {
         });
         return { questions, title: "錯題本" };
       }
-      const snap = await getDocs(collection(db, "users", user.uid, "notes"));
-      const ms = (n) => n.createdAt?.toMillis?.() ?? Infinity;
-      const notes = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ms(a) - ms(b));
+      const notes = notesRef.current;
+      if (!notes) throw new Error("無法載入題目，請重新整理頁面。");
       const note = notes.find((n) => n.id === noteId);
       if (!note) throw new Error("找不到這份筆記。");
       const pool = buildPool(notes);
@@ -606,7 +611,7 @@ export default function Lesson({ mode = "lesson" }) {
     return () => {
       live = false;
     };
-  }, [level, mode, noteId, round, user.uid]);
+  }, [level, mode, noteId, round, user.uid, notesReady]);
 
   const levelTitle = useMemo(() => LEVELS.find((l) => l.key === level)?.title, [level]);
 
