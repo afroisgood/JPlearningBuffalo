@@ -19,7 +19,8 @@ export default defineConfig({
         },
       },
     },
-    // The Firebase chunk alone is about 660 kB.
-    chunkSizeWarningLimit: 900,
+    // The largest file is the HEIC decoder (about 3.2 MB, 810 kB gzipped),
+    // which is only downloaded when a HEIC photo needs converting.
+    chunkSizeWarningLimit: 3300,
   },
 });

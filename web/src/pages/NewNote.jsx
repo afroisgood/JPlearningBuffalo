@@ -5,6 +5,7 @@ import { db } from "../lib/firebase.js";
 import { uploadJpeg } from "../lib/storage.js";
 import { useAuth } from "../lib/auth.jsx";
 import { resizeImage } from "../lib/image.js";
+import { readablePhoto } from "../lib/heic.js";
 import { todayKey } from "../lib/dates.js";
 import Icon from "../components/Icon.jsx";
 import { DEFAULT_DAILY_LIMIT, MAX_IMAGES, MAX_TEXT_CHARS } from "../lib/constants.js";
@@ -41,15 +42,31 @@ export default function NewNote() {
   filesRef.current = files;
   useEffect(() => () => filesRef.current.forEach((f) => URL.revokeObjectURL(f.url)), []);
 
-  const addFiles = (list) => {
+  const addFiles = async (list) => {
     setError("");
-    const picked = Array.from(list ?? []).filter((f) => f.type.startsWith("image/") || f.type === "");
-    const room = MAX_IMAGES - files.length;
+    const picked = Array.from(list ?? []).filter(
+      (f) => f.type.startsWith("image/") || f.type === "" || /\.(heic|heif)$/i.test(f.name),
+    );
+    const room = MAX_IMAGES - filesRef.current.length;
     if (picked.length > room) setError(`每篇筆記最多 ${MAX_IMAGES} 張照片。`);
-    setFiles((prev) => [
-      ...prev,
-      ...picked.slice(0, room).map((file) => ({ file, url: URL.createObjectURL(file) })),
-    ]);
+    const chosen = picked.slice(0, room);
+    if (!chosen.length) return;
+
+    // HEIC photos are turned into JPEG first where the browser cannot read them.
+    setBusy("讀取照片…");
+    const added = [];
+    const failed = [];
+    for (const f of chosen) {
+      try {
+        const file = await readablePhoto(f);
+        added.push({ file, url: URL.createObjectURL(file) });
+      } catch (e) {
+        failed.push(e.message);
+      }
+    }
+    setBusy("");
+    if (failed.length) setError(failed.join(" "));
+    setFiles((prev) => [...prev, ...added]);
   };
 
   const remove = (i) => {
@@ -189,7 +206,7 @@ export default function NewNote() {
         <input
           ref={cameraInput}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           capture="environment"
           hidden
           onChange={(e) => {
@@ -200,7 +217,7 @@ export default function NewNote() {
         <input
           ref={galleryInput}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           multiple
           hidden
           data-testid="gallery-input"
