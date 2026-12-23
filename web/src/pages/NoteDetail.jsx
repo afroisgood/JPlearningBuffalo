@@ -6,7 +6,8 @@ import { photoUrl } from "../lib/storage.js";
 import { useAuth } from "../lib/auth.jsx";
 import { formatDate } from "../lib/dates.js";
 import { deleteNoteWithCards, MAX_TITLE, reanalyzeNote, renameNote } from "../lib/cards.js";
-import { MAX_TEXT_CHARS } from "../lib/constants.js";
+import { MAX_IMAGES, MAX_TEXT_CHARS } from "../lib/constants.js";
+import PhotoPicker, { uploadPhotos, usePhotos } from "../components/PhotoPicker.jsx";
 import { Ruby, RubyBlock, stripRuby } from "../components/Furigana.jsx";
 import Icon from "../components/Icon.jsx";
 
@@ -256,14 +257,16 @@ function NoteTitle({ uid, note, locked }) {
   );
 }
 
-/** Add or change the note's typed text and analyze the note again. */
+/** Add photos, add or change the note's typed text, and analyze the note again. */
 function Supplement({ uid, note }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
-  const photos = note.images?.length ?? 0;
-  const cost = photos || 1;
+  const had = note.images?.length ?? 0;
+  const photos = usePhotos(MAX_IMAGES - had);
+  const total = had + photos.files.length;
+  const cost = total || 1;
   const length = text.trim().length;
 
   const start = () => {
@@ -273,15 +276,22 @@ function Supplement({ uid, note }) {
   };
   const submit = async () => {
     if (!confirm(`要重新分析這篇筆記嗎？會用掉 ${cost} 張今天的分析額度，題目和整理內容會換成新的。`)) return;
-    setSaving(true);
     setError("");
     try {
-      await reanalyzeNote(uid, note, text);
+      let added = [];
+      if (photos.files.length) {
+        added = await uploadPhotos(uid, note.id, photos.files, {
+          prefix: `${Date.now().toString(36)}-`,
+          onProgress: (sent, n) => setSaving(`上傳照片 ${sent} / ${n}…`),
+        });
+      }
+      setSaving("送出中…");
+      await reanalyzeNote(uid, note, text, added);
       setOpen(false);
     } catch (e) {
-      setError(e.message?.match(/文字|空白/) ? e.message : "送出失敗，請檢查網路後再試一次。");
+      setError(e.message?.match(/^無法|文字|空白/) ? e.message : "送出失敗，請檢查網路後再試一次。");
     } finally {
-      setSaving(false);
+      setSaving("");
     }
   };
 
@@ -292,43 +302,53 @@ function Supplement({ uid, note }) {
           <p className="error small" data-testid="reanalyze-error">上次重新分析失敗：{note.reanalyzeError.message}</p>
         )}
         <button className="button block" onClick={start} data-testid="supplement-open">
-          <Icon name="pencil" size={16} /> {note.text ? "修改補充文字、重新出題" : "補充文字、重新出題"}
+          <Icon name="pencil" size={16} /> 補充照片或文字、重新出題
         </button>
       </section>
     );
   }
   return (
     <section className="supplement card">
-      <h2>{photos ? "補充文字" : "筆記文字"}</h2>
+      <h2>補充照片或文字</h2>
       <p className="muted small">
-        {photos ? "AI 會把照片和這段文字合在一起重新分析，" : "AI 會重新分析這段文字，"}
-        重新整理筆記、單字和文法，並產生新的題目。單字卡的複習進度和闖關紀錄都會保留，新單字會加進單字卡。
+        AI 會把原本的照片、新加的照片和文字合在一起重新分析，重新整理筆記、單字和文法，並產生新的題目。單字卡的複習進度和闖關紀錄都會保留，新單字會加進單字卡。
       </p>
+
+      <h3 className="form-section">
+        加照片 <span className="muted small">選填，目前 {had} 張，最多 {MAX_IMAGES} 張</span>
+      </h3>
+      {had < MAX_IMAGES ? (
+        <PhotoPicker photos={photos} disabled={!!saving} startIndex={had} />
+      ) : (
+        <p className="muted small">照片已經 {MAX_IMAGES} 張，不能再加了。</p>
+      )}
+
       <label className="field note-text">
-        <span className="visually-hidden">{photos ? "補充文字" : "筆記文字"}</span>
+        <span className="form-section">文字 <span className="muted small">{had ? "選填" : ""}</span></span>
         <textarea
           value={text}
-          rows={8}
+          rows={6}
           onChange={(e) => setText(e.target.value)}
-          placeholder={photos ? "例如照片裡看不清楚的字、老師口頭說的重點、想多練的例句。" : ""}
-          disabled={saving}
+          placeholder="例如照片裡看不清楚的字、老師口頭說的重點、想多練的例句。"
+          disabled={!!saving}
           data-testid="supplement-text"
-          autoFocus
         />
         <span className={`muted small char-count ${length > MAX_TEXT_CHARS ? "error" : ""}`}>{length} / {MAX_TEXT_CHARS} 字</span>
       </label>
-      <p className="muted small">重新分析會用掉 {cost} 張今天的分析額度{photos ? "（照片每張算 1 張）" : ""}。</p>
-      {error && <p className="error small">{error}</p>}
+      <p className="muted small">
+        重新分析會用掉 {cost} 張今天的分析額度{total ? `（照片共 ${total} 張，每張算 1 張；文字不另外計算）` : ""}。
+      </p>
+      {(error || photos.error) && <p className="error small">{error || photos.error}</p>}
       <div className="supplement-actions">
         <button
           className="button primary"
           onClick={submit}
-          disabled={saving || length > MAX_TEXT_CHARS || (!photos && !length)}
+          disabled={!!saving || photos.reading || length > MAX_TEXT_CHARS || (!total && !length)}
           data-testid="supplement-submit"
         >
-          {saving ? "送出中…" : "重新分析"}
+          {saving || "重新分析"}
         </button>
-        <button className="button" onClick={() => setOpen(false)} disabled={saving}>取消</button>
+        <button className="button" onClick={() => setOpen(false)} disabled={!!saving}>取消</button>
       </div>
     </section>
   );
