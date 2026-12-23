@@ -1596,3 +1596,9 @@ ruby rt { font-size: 0.6em; }
 .title-edit input:focus { outline: 3px solid var(--mustard); outline-offset: 0; }
 .title-edit-actions { display: flex; gap: 0.5rem; }
 .title-edit .error { margin: 0; }
+
+/* New note: photo and text sections on one page */
+.form-section { display: flex; align-items: baseline; gap: 0.5rem; margin: 1rem 0 0.5rem; font-size: 1.1rem; color: var(--on-dark); font-weight: 400; }
+.form-section .muted { color: var(--muted); }
+.note-text { margin-top: 0.4rem; }
+.note-text > .form-section { margin: 0.6rem 0 0.2rem; }

@@ -9,7 +9,7 @@
 ## 目前功能
 
 - Google 登入＋白名單
-- 拍照或從相簿上傳，一篇筆記最多 6 張，上傳前自動縮圖；也可以直接打字輸入文字筆記（最多 8000 字，算 1 張額度）
+- 一篇筆記可以有照片、文字或兩者都有：照片拍照或從相簿上傳（最多 6 張，上傳前自動縮圖，HEIC 會先轉成 JPEG），文字最多 8000 字。照片每張算 1 張額度；只有文字算 1 張，跟照片一起送出的文字不另外計算
 - AI 分析：整理筆記、文法解說、單字表（假名注音）、錯誤訂正、原文、練習題
 - 筆記列表、JLPT 等級篩選、搜尋
 - 每人每日分析張數上限
@@ -29,7 +29,7 @@
 | 登入、資料、照片 | Firebase Auth / Firestore / Storage | `firestore.rules`、`storage.rules` |
 | AI 分析 | Cloud Functions 呼叫 Claude API（Sonnet 5.5） | `functions/` |
 
-分析流程：網頁上傳照片（或存入打字的文字，`source: "text"`）→ 筆記狀態設為 `queued` → Cloud Function 檢查白名單與每日上限 → 呼叫 Claude → 結果寫回筆記。
+分析流程：網頁上傳照片並存入打字的文字（`source` 為 `photo`、`text` 或 `mixed`）→ 筆記狀態設為 `queued` → Cloud Function 檢查白名單與每日上限 → 呼叫 Claude → 結果寫回筆記。
 Claude API 金鑰只存在 Firebase 的 Secret Manager，不會出現在網頁。
 
 ## 開發

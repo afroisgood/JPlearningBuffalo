@@ -11,7 +11,7 @@ export const fakeAnalyzer: Analyzer = async ({ images, text }) => {
       title: "〜てしまう 的用法（測試資料）",
       jlptLevels: ["N4"],
       warnings: images.length > 1 ? [] : ["這是模擬器的測試結果，不是真正的分析。"],
-      transcript: text ? "" : `--- 第1張 ---\nてしまう\n宿題を忘れてしまった\n(共 ${images.length} 張)`,
+      transcript: images.length === 0 ? "" : `--- 第1張 ---\nてしまう\n宿題を忘れてしまった\n(共 ${images.length} 張)`,
       sections: [
         {
           heading: "〜てしまう",

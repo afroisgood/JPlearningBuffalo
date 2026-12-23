@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateKey, validImages, validText, MAX_IMAGES_PER_NOTE, MAX_TEXT_CHARS } from "./process.js";
+import { dateKey, noteContent, noteCost, validImages, validText, MAX_IMAGES_PER_NOTE, MAX_TEXT_CHARS } from "./process.js";
 import { userText } from "./prompt.js";
 import { ANALYSIS_SCHEMA, isAnalysis } from "./schema.js";
 import { fakeAnalyzer } from "./fake.js";
@@ -81,4 +81,32 @@ test("describeError explains Claude API failures", async () => {
   assert.match(bad, /schema too complex/);
   assert.equal(describeError(new AnalysisError("自訂訊息")), "自訂訊息");
   assert.match(describeError(new Error("boom")), /分析時發生錯誤：boom/);
+});
+
+test("noteContent takes photos, text or both", () => {
+  const img = [{ path: "users/u1/notes/n1/0.jpg", contentType: "image/jpeg" }];
+  const photos = noteContent({ images: img }, "u1", "n1");
+  assert.deepEqual(photos, { images: img, text: null });
+  const typed = noteContent({ text: "  〜てしまう " }, "u1", "n1");
+  assert.deepEqual(typed, { images: [], text: "〜てしまう" });
+  const both = noteContent({ images: img, text: "補充" }, "u1", "n1");
+  assert.deepEqual(both, { images: img, text: "補充" });
+
+  assert.ok("error" in noteContent({}, "u1", "n1"));
+  assert.ok("error" in noteContent({ images: [], text: "   " }, "u1", "n1"));
+  assert.ok("error" in noteContent({ images: img, text: "あ".repeat(MAX_TEXT_CHARS + 1) }, "u1", "n1"));
+  assert.ok("error" in noteContent({ images: [{ path: "users/u2/notes/n1/0.jpg", contentType: "image/jpeg" }] }, "u1", "n1"));
+});
+
+test("noteCost: photos one each, text alone one, text with photos free", () => {
+  const img = { path: "p", contentType: "image/jpeg" };
+  assert.equal(noteCost({ images: [img, img], text: null }), 2);
+  assert.equal(noteCost({ images: [img, img], text: "補充" }), 2);
+  assert.equal(noteCost({ images: [], text: "筆記" }), 1);
+});
+
+test("userText sends typed text along with photos", () => {
+  const both = userText({ imageCount: 2, text: "老師說的重點" }, undefined);
+  assert.match(both, /共有 2 張照片/);
+  assert.match(both, /<note>\n老師說的重點\n<\/note>/);
 });

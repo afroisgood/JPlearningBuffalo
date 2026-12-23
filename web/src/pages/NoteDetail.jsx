@@ -303,7 +303,7 @@ export default function NoteDetail() {
       </div>
 
       <Photos images={note.images} />
-      {note.source === "text" && note.status !== "done" && note.text && (
+      {note.status !== "done" && note.text && (
         <pre className="card transcript typed-note">{note.text}</pre>
       )}
 
@@ -319,7 +319,7 @@ export default function NoteDetail() {
       {note.status === "error" && (
         <div className="alert">
           <p>{note.errorMessage || "分析失敗。"}</p>
-          {note.errorCode !== "forbidden" && note.errorCode !== "invalid" && (note.images?.length > 0 || note.source === "text") && (
+          {note.errorCode !== "forbidden" && note.errorCode !== "invalid" && (note.images?.length > 0 || !!note.text) && (
             <button className="button primary small" onClick={retry}>重新分析</button>
           )}
         </div>
