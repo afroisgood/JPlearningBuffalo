@@ -85,7 +85,7 @@ export default function NoteList() {
                 <div className="note-card-meta">
                   <span>{formatDate(n.createdAt)}</span>
                   {n.images?.length > 1 && <span>{n.images.length} 張</span>}
-                  {n.source === "text" && <span>文字筆記</span>}
+                  {n.source === "text" ? <span>文字筆記</span> : n.source === "mixed" ? <span>照片＋文字</span> : null}
                   {n.jlptLevels?.map((l) => (
                     <span key={l} className={`level level-${l}`}>{l}</span>
                   ))}

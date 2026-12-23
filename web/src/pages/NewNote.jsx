@@ -15,7 +15,6 @@ export default function NewNote() {
   const navigate = useNavigate();
   const cameraInput = useRef(null);
   const galleryInput = useRef(null);
-  const [mode, setMode] = useState("photo"); // "photo" | "text"
   const [files, setFiles] = useState([]); // { file, url }
   const [text, setText] = useState("");
   const [title, setTitle] = useState("");
@@ -80,49 +79,35 @@ export default function NewNote() {
       return next;
     });
 
-  const typed = mode === "text";
   const textLength = text.trim().length;
-  // A typed note counts as one photo toward the daily limit.
-  const cost = typed ? 1 : files.length;
+  const hasPhotos = files.length > 0;
+  const hasText = textLength > 0;
+  // Photos count one each toward the daily limit; text alone counts as one,
+  // and text added to photos counts nothing.
+  const cost = hasPhotos ? files.length : hasText ? 1 : 0;
   const remaining = quota ? Math.max(0, quota.limit - quota.used) : null;
   const overQuota = remaining !== null && cost > remaining;
-  const ready = typed ? textLength > 0 && textLength <= MAX_TEXT_CHARS : files.length > 0;
-
-  const submitText = async () => {
-    setError("");
-    const noteRef = doc(collection(db, "users", user.uid, "notes"));
-    try {
-      setBusy("儲存筆記…");
-      await setDoc(noteRef, {
-        status: "uploading",
-        source: "text",
-        text: text.trim(),
-        title: title.trim(),
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      await updateDoc(noteRef, { status: "queued", updatedAt: serverTimestamp() });
-      navigate(`/notes/${noteRef.id}`, { replace: true });
-    } catch {
-      deleteDoc(noteRef).catch(() => {});
-      setError("儲存失敗，請檢查網路後再試一次。");
-      setBusy("");
-    }
-  };
+  const ready = (hasPhotos || hasText) && textLength <= MAX_TEXT_CHARS;
 
   const submit = async () => {
     if (!ready || busy) return;
-    if (typed) return submitText();
     setError("");
     const noteRef = doc(collection(db, "users", user.uid, "notes"));
     try {
-      setBusy("建立筆記…");
+      setBusy(hasPhotos ? "建立筆記…" : "儲存筆記…");
       await setDoc(noteRef, {
         status: "uploading",
+        source: hasPhotos ? (hasText ? "mixed" : "photo") : "text",
+        ...(hasText ? { text: text.trim() } : {}),
         title: title.trim(),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      if (!hasPhotos) {
+        await updateDoc(noteRef, { status: "queued", updatedAt: serverTimestamp() });
+        navigate(`/notes/${noteRef.id}`, { replace: true });
+        return;
+      }
 
       // Shrink photos one at a time (a full-size photo takes a lot of memory)
       // and upload each in the background while the next one is shrunk.
@@ -147,7 +132,7 @@ export default function NewNote() {
     } catch (e) {
       // Drop the half-made note; its uploaded photos are removed with it.
       deleteDoc(noteRef).catch(() => {});
-      setError(e.message?.startsWith("無法") ? e.message : "上傳失敗，請檢查網路後再試一次。");
+      setError(e.message?.startsWith("無法") ? e.message : hasPhotos ? "上傳失敗，請檢查網路後再試一次。" : "儲存失敗，請檢查網路後再試一次。");
       setBusy("");
     }
   };
@@ -158,44 +143,7 @@ export default function NewNote() {
         <h1>新增筆記</h1>
       </div>
 
-      <div className="mode-switch" role="tablist" aria-label="輸入方式">
-        <button
-          role="tab"
-          aria-selected={!typed}
-          className={`mode-tab ${!typed ? "active" : ""}`}
-          onClick={() => setMode("photo")}
-          disabled={!!busy}
-        >
-          拍照上傳
-        </button>
-        <button
-          role="tab"
-          aria-selected={typed}
-          className={`mode-tab ${typed ? "active" : ""}`}
-          onClick={() => setMode("text")}
-          disabled={!!busy}
-        >
-          打字輸入
-        </button>
-      </div>
-
-      {typed ? (
-        <label className="field note-text">
-          <span>筆記內容</span>
-          <textarea
-            value={text}
-            rows={12}
-            placeholder={"把筆記打在這裡，中日文混著寫也可以。例如：\n〜てしまう：（不小心）…了\n宿題を忘れてしまった。我把作業忘了。"}
-            onChange={(e) => setText(e.target.value)}
-            disabled={!!busy}
-            data-testid="note-text"
-          />
-          <span className={`muted small char-count ${textLength > MAX_TEXT_CHARS ? "error" : ""}`}>
-            {textLength} / {MAX_TEXT_CHARS} 字
-          </span>
-        </label>
-      ) : (
-      <>
+      <h2 className="form-section">照片 <span className="muted small">選填</span></h2>
       <div className="upload-actions">
         <button className="button big" onClick={() => cameraInput.current.click()} disabled={!!busy}>
           <Icon name="camera" size={22} /> 拍照
@@ -246,8 +194,25 @@ export default function NewNote() {
           ))}
         </ol>
       )}
-      </>
-      )}
+
+      <label className="field note-text">
+        <span className="form-section">文字 <span className="muted small">選填</span></span>
+        <textarea
+          value={text}
+          rows={hasPhotos ? 5 : 10}
+          placeholder={
+            hasPhotos
+              ? "想補充的內容可以打在這裡，例如照片裡看不清楚的字、老師口頭說的重點。"
+              : "也可以只打字不拍照，中日文混著寫也可以。例如：\n〜てしまう：（不小心）…了\n宿題を忘れてしまった。我把作業忘了。"
+          }
+          onChange={(e) => setText(e.target.value)}
+          disabled={!!busy}
+          data-testid="note-text"
+        />
+        <span className={`muted small char-count ${textLength > MAX_TEXT_CHARS ? "error" : ""}`}>
+          {textLength} / {MAX_TEXT_CHARS} 字
+        </span>
+      </label>
 
       <label className="field">
         <span>標題（選填，留空由 AI 命名）</span>
@@ -263,17 +228,19 @@ export default function NewNote() {
 
       {quota && (
         <p className={`muted small ${overQuota ? "error" : ""}`}>
-          今日還可以分析 {remaining} 張（每天 {quota.limit} 張）。{typed && "一篇文字筆記算 1 張。"}
+          今日還可以分析 {remaining} 張（每天 {quota.limit} 張）。只有文字的筆記算 1 張，跟照片一起送出的文字不另外計算。
         </p>
       )}
+      {!hasPhotos && !hasText && <p className="muted small">照片和文字至少要有一項。</p>}
       {error && <p className="error">{error}</p>}
 
       <button
         className="button primary block"
         onClick={submit}
         disabled={!ready || !!busy || overQuota}
+        data-testid="submit-note"
       >
-        {busy || (typed ? "儲存並分析" : `上傳並分析（${files.length} 張）`)}
+        {busy || (hasPhotos ? `上傳並分析（${files.length} 張${hasText ? "＋文字" : ""}）` : "儲存並分析")}
       </button>
     </>
   );

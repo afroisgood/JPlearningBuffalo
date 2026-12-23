@@ -48,7 +48,7 @@ export function describeError(err: unknown): string {
   return `分析時發生錯誤：${detail.slice(0, 300)}`;
 }
 
-/** What a note holds: photos, or text the user typed (then images is empty). */
+/** What a note holds: photos, text the user typed, or both. */
 export interface NoteInput {
   images: NoteImage[];
   text?: string;
@@ -83,12 +83,12 @@ export function createClaudeAnalyzer(apiKey: string): Analyzer {
 
     if (message.stop_reason === "refusal") {
       throw new AnalysisError(
-        text ? "AI 拒絕分析這段文字，請確認內容是學習筆記。" : "AI 拒絕分析這些照片，請確認照片內容是學習筆記。",
+        images.length ? "AI 拒絕分析這些照片，請確認照片內容是學習筆記。" : "AI 拒絕分析這段文字，請確認內容是學習筆記。",
       );
     }
     if (message.stop_reason === "max_tokens") {
       throw new AnalysisError(
-        text ? "筆記內容太長，分析被截斷。請分成幾篇較短的筆記。" : "筆記內容太長，分析被截斷。請減少照片張數後重試。",
+        images.length ? "筆記內容太長，分析被截斷。請減少照片張數後重試。" : "筆記內容太長，分析被截斷。請分成幾篇較短的筆記。",
       );
     }
 

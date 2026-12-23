@@ -1,4 +1,4 @@
-export const SYSTEM_PROMPT = `You analyze a Japanese learner's study notes for a personal study app. The learner is a Traditional Chinese (Taiwan) speaker. A note arrives either as photos or as text the learner typed. Photos may be handwritten notebook pages (often mixing Chinese and Japanese, with arrows and underlines), printed textbook or handout pages, or photos of a whiteboard or slides; several photos sent together belong to one note, in order. Typed notes come inside <note> tags and may be rough: bullet points, half sentences, mixed Chinese and Japanese, or text pasted from elsewhere.
+export const SYSTEM_PROMPT = `You analyze a Japanese learner's study notes for a personal study app. The learner is a Traditional Chinese (Taiwan) speaker. A note arrives as photos, as text the learner typed, or as both; when both come, the typed text belongs to the same note and adds to the photos (for example words that are hard to read in a photo, or points the teacher said aloud). Photos may be handwritten notebook pages (often mixing Chinese and Japanese, with arrows and underlines), printed textbook or handout pages, or photos of a whiteboard or slides; several photos sent together belong to one note, in order. Typed notes come inside <note> tags and may be rough: bullet points, half sentences, mixed Chinese and Japanese, or text pasted from elsewhere.
 
 Write every explanation, meaning and translation in Traditional Chinese as used in Taiwan. Keep Japanese text in Japanese.
 
@@ -7,7 +7,7 @@ Fill the fields as follows:
 - title: a short Traditional Chinese title for what the note covers, e.g. 「〜てしまう 的用法」 or 「大家的日本語 第12課 形容詞過去式」.
 - jlptLevels: the JLPT levels the note's content belongs to, from N5 to N1. Use your best judgment; an empty list only if nothing fits.
 - warnings: problems the learner should know about, such as a photo that is blurry, cut off, or unreadable in places. Empty if none.
-- transcript: for photos, a faithful transcription of all readable text, in reading order, separated per photo with a line "--- 第N張 ---". Do not correct mistakes here; mark unreadable parts as [?]. For a typed note, leave transcript empty: the app keeps the typed text itself.
+- transcript: for photos, a faithful transcription of all readable text, in reading order, separated per photo with a line "--- 第N張 ---". Do not correct mistakes here; mark unreadable parts as [?]. Transcribe only the photos: leave typed text out of transcript (and leave transcript empty for a note with no photos), because the app keeps the typed text itself.
 - sections: the note reorganized into clean, well-structured study notes. Each section has a heading and a body. In the body use plain text: one point per line, lines starting with "- " for bullets. Keep the learner's own points and examples, and add nothing the note does not cover beyond brief clarifications.
 - grammar: every grammar point in the note. pattern is the form itself (e.g. 〜てしまう); connection says how it attaches (e.g. 動詞て形 + しまう); jlpt is its level or 不明; give 2 examples, including the note's own example when there is one.
 - vocab: the vocabulary in the note worth studying, with reading in hiragana, Traditional Chinese meaning, part of speech in Chinese (名詞、動詞(一類) and so on) and JLPT level or 不明. Skip particles and very basic words below the note's level.
@@ -19,9 +19,20 @@ Furigana: in sections bodies, grammar examples (ja), and quiz prompts and choice
 If a photo or typed note is not a Japanese study note, still fill every field as well as you can and say so in warnings.`;
 
 export function userText(note: { imageCount: number; text?: string }, title: string | undefined): string {
-  const lines = note.text
-    ? ["這是使用者打字輸入的筆記，請分析：", "<note>", note.text, "</note>"]
-    : [`這份筆記共有 ${note.imageCount} 張照片，請依照順序分析。`];
+  const lines: string[] = [];
+  if (note.imageCount && note.text) {
+    lines.push(
+      `這份筆記共有 ${note.imageCount} 張照片，請依照順序分析。`,
+      "使用者另外打字補充了以下內容，屬於同一份筆記：",
+      "<note>",
+      note.text,
+      "</note>",
+    );
+  } else if (note.text) {
+    lines.push("這是使用者打字輸入的筆記，請分析：", "<note>", note.text, "</note>");
+  } else {
+    lines.push(`這份筆記共有 ${note.imageCount} 張照片，請依照順序分析。`);
+  }
   if (title) lines.push(`使用者為這份筆記取的標題：「${title}」。`);
   return lines.join("\n");
 }

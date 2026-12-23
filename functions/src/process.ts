@@ -57,19 +57,47 @@ export function validText(value: unknown): string | null {
   return text.length >= 1 && text.length <= MAX_TEXT_CHARS ? text : null;
 }
 
-async function fail(ref: FirebaseFirestore.DocumentReference, code: string, message: string) {
-  await ref.update({
-    status: "error",
-    errorCode: code,
-    errorMessage: message,
-    updatedAt: FieldValue.serverTimestamp(),
-  });
+/**
+ * What a queued note holds: photos, typed text, or both. Returns an error
+ * message the user can read when neither is usable.
+ */
+export function noteContent(
+  data: { images?: unknown; text?: unknown },
+  uid: string,
+  noteId: string,
+): { images: StoredImage[]; text: string | null } | { error: string } {
+  const rawImages = Array.isArray(data.images) ? data.images : [];
+  const hasText = typeof data.text === "string" && data.text.trim() !== "";
+  const images = rawImages.length ? validImages(rawImages, uid, noteId) : [];
+  if (!images) return { error: `照片資料有誤，每篇筆記最多 ${MAX_IMAGES_PER_NOTE} 張照片。` };
+  const text = hasText ? validText(data.text) : null;
+  if (hasText && !text) return { error: `筆記文字最多 ${MAX_TEXT_CHARS} 個字。` };
+  if (!images.length && !text) return { error: "筆記裡沒有照片也沒有文字。" };
+  return { images, text };
+}
+
+/** Photos count one each; text alone counts as one; text with photos is free. */
+export const noteCost = (c: { images: unknown[]; text: string | null }) => (c.images.length ? c.images.length : 1);
+
+/**
+ * The note update for a failed analysis. A note that already has an analysis
+ * (it was being analyzed again) goes back to "done" and keeps it, with the
+ * error in reanalyzeError; otherwise it becomes an "error" note.
+ */
+export function failUpdate(hasAnalysis: boolean, code: string, message: string) {
+  return hasAnalysis
+    ? { status: "done", reanalyzeError: { code, message } }
+    : { status: "error", errorCode: code, errorMessage: message };
+}
+
+async function fail(ref: FirebaseFirestore.DocumentReference, hasAnalysis: boolean, code: string, message: string) {
+  await ref.update({ ...failUpdate(hasAnalysis, code, message), updatedAt: FieldValue.serverTimestamp() });
 }
 
 /**
  * Analyzes a note whose status is "queued": checks the allowlist and daily
- * limit, sends its photos (or typed text) to Claude and stores the result on
- * the note. A typed note counts as one photo toward the daily limit.
+ * limit, sends its photos and/or typed text to Claude and stores the result
+ * on the note. See noteCost for how it counts toward the daily limit.
  */
 export async function processQueuedNote(deps: Deps, uid: string, noteId: string): Promise<void> {
   const { db } = deps;
@@ -78,7 +106,8 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
   const email = (await deps.getEmail(uid))?.toLowerCase();
   const allowed = email ? (await db.doc(`allowlist/${email}`).get()).exists : false;
   if (!allowed) {
-    await fail(noteRef, "forbidden", "這個帳號不在白名單中，無法使用分析功能。");
+    const hasAnalysis = !!(await noteRef.get()).get("analysis");
+    await fail(noteRef, hasAnalysis, "forbidden", "這個帳號不在白名單中，無法使用分析功能。");
     return;
   }
 
@@ -95,31 +124,20 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
     ]);
     if (!note.exists || note.get("status") !== "queued") return { kind: "skip" as const };
 
-    const typed = note.get("source") === "text";
-    const images = typed ? [] : validImages(note.get("images"), uid, noteId);
-    const text = typed ? validText(note.get("text")) : null;
-    if (!images || (typed && !text)) {
-      tx.update(noteRef, {
-        status: "error",
-        errorCode: "invalid",
-        errorMessage: typed
-          ? `文字筆記需要 1 到 ${MAX_TEXT_CHARS} 個字。`
-          : `照片資料有誤，每篇筆記需有 1 到 ${MAX_IMAGES_PER_NOTE} 張照片。`,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+    const content = noteContent({ images: note.get("images"), text: note.get("text") }, uid, noteId);
+    const hasAnalysis = !!note.get("analysis");
+    if ("error" in content) {
+      tx.update(noteRef, { ...failUpdate(hasAnalysis, "invalid", content.error), updatedAt: FieldValue.serverTimestamp() });
       return { kind: "skip" as const };
     }
-    const cost = typed ? 1 : images.length;
+    const { images, text } = content;
+    const cost = noteCost(content);
 
     const limit = Number(settings.get("dailyLimit") ?? DEFAULT_DAILY_LIMIT);
     const used = Number(usage.get("count") ?? 0);
     if (used + cost > limit) {
-      tx.update(noteRef, {
-        status: "error",
-        errorCode: "limit",
-        errorMessage: `已達今日分析上限（每天 ${limit} 張，今天已用 ${used} 張）。明天再試，或請管理員調整上限。`,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      const message = `已達今日分析上限（每天 ${limit} 張，今天已用 ${used} 張）。明天再試，或請管理員調整上限。`;
+      tx.update(noteRef, { ...failUpdate(hasAnalysis, "limit", message), updatedAt: FieldValue.serverTimestamp() });
       return { kind: "skip" as const };
     }
 
@@ -128,10 +146,12 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
       status: "analyzing",
       errorCode: FieldValue.delete(),
       errorMessage: FieldValue.delete(),
+      reanalyzeError: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return {
       kind: "claimed" as const,
+      hasAnalysis,
       images,
       text,
       cost,
@@ -150,8 +170,13 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
     );
 
     const result = await deps.analyzer({ images, text: claim.text ?? undefined }, claim.title?.trim() || undefined);
-    // A typed note's "transcript" is simply what the user typed.
-    if (claim.text) result.analysis.transcript = claim.text;
+    // Typed text is kept as the user wrote it: it is the whole transcript of
+    // a text-only note, and follows the photos' transcript otherwise.
+    if (claim.text) {
+      result.analysis.transcript = claim.images.length
+        ? `${result.analysis.transcript.trim()}\n\n--- 打字補充 ---\n${claim.text}`
+        : claim.text;
+    }
 
     await noteRef.update({
       status: "done",
@@ -174,6 +199,6 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
     });
     // Give the quota back: the user did not get a result.
     await usageRef.set({ count: FieldValue.increment(-claim.cost) }, { merge: true });
-    await fail(noteRef, "failed", message);
+    await fail(noteRef, claim.hasAnalysis, "failed", message);
   }
 }
