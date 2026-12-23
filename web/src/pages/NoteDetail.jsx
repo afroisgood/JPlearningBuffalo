@@ -5,7 +5,8 @@ import { db } from "../lib/firebase.js";
 import { photoUrl } from "../lib/storage.js";
 import { useAuth } from "../lib/auth.jsx";
 import { formatDate } from "../lib/dates.js";
-import { deleteNoteWithCards, MAX_TITLE, renameNote } from "../lib/cards.js";
+import { deleteNoteWithCards, MAX_TITLE, reanalyzeNote, renameNote } from "../lib/cards.js";
+import { MAX_TEXT_CHARS } from "../lib/constants.js";
 import { Ruby, RubyBlock, stripRuby } from "../components/Furigana.jsx";
 import Icon from "../components/Icon.jsx";
 
@@ -255,6 +256,84 @@ function NoteTitle({ uid, note, locked }) {
   );
 }
 
+/** Add or change the note's typed text and analyze the note again. */
+function Supplement({ uid, note }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const photos = note.images?.length ?? 0;
+  const cost = photos || 1;
+  const length = text.trim().length;
+
+  const start = () => {
+    setText(note.text ?? "");
+    setError("");
+    setOpen(true);
+  };
+  const submit = async () => {
+    if (!confirm(`要重新分析這篇筆記嗎？會用掉 ${cost} 張今天的分析額度，題目和整理內容會換成新的。`)) return;
+    setSaving(true);
+    setError("");
+    try {
+      await reanalyzeNote(uid, note, text);
+      setOpen(false);
+    } catch (e) {
+      setError(e.message?.match(/文字|空白/) ? e.message : "送出失敗，請檢查網路後再試一次。");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <section className="supplement">
+        {note.reanalyzeError && (
+          <p className="error small" data-testid="reanalyze-error">上次重新分析失敗：{note.reanalyzeError.message}</p>
+        )}
+        <button className="button block" onClick={start} data-testid="supplement-open">
+          <Icon name="pencil" size={16} /> {note.text ? "修改補充文字、重新出題" : "補充文字、重新出題"}
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section className="supplement card">
+      <h2>{photos ? "補充文字" : "筆記文字"}</h2>
+      <p className="muted small">
+        {photos ? "AI 會把照片和這段文字合在一起重新分析，" : "AI 會重新分析這段文字，"}
+        重新整理筆記、單字和文法，並產生新的題目。單字卡的複習進度和闖關紀錄都會保留，新單字會加進單字卡。
+      </p>
+      <label className="field note-text">
+        <span className="visually-hidden">{photos ? "補充文字" : "筆記文字"}</span>
+        <textarea
+          value={text}
+          rows={8}
+          onChange={(e) => setText(e.target.value)}
+          placeholder={photos ? "例如照片裡看不清楚的字、老師口頭說的重點、想多練的例句。" : ""}
+          disabled={saving}
+          data-testid="supplement-text"
+          autoFocus
+        />
+        <span className={`muted small char-count ${length > MAX_TEXT_CHARS ? "error" : ""}`}>{length} / {MAX_TEXT_CHARS} 字</span>
+      </label>
+      <p className="muted small">重新分析會用掉 {cost} 張今天的分析額度{photos ? "（照片每張算 1 張）" : ""}。</p>
+      {error && <p className="error small">{error}</p>}
+      <div className="supplement-actions">
+        <button
+          className="button primary"
+          onClick={submit}
+          disabled={saving || length > MAX_TEXT_CHARS || (!photos && !length)}
+          data-testid="supplement-submit"
+        >
+          {saving ? "送出中…" : "重新分析"}
+        </button>
+        <button className="button" onClick={() => setOpen(false)} disabled={saving}>取消</button>
+      </div>
+    </section>
+  );
+}
+
 export default function NoteDetail() {
   const { noteId } = useParams();
   const { user } = useAuth();
@@ -325,6 +404,13 @@ export default function NoteDetail() {
         </div>
       )}
 
+      {note.status === "done" && note.reanalyzeError && (
+        <div className="alert">
+          <p>重新分析失敗：{note.reanalyzeError.message}</p>
+          <p className="small">下面是上一次的分析結果。</p>
+        </div>
+      )}
+
       {note.status === "done" && a && (
         <>
           {a.warnings?.length > 0 && (
@@ -360,6 +446,7 @@ export default function NoteDetail() {
           <div className={`analysis ${furigana ? "" : "hide-furigana"}`}>
             <Analysis a={a} tab={tab} />
           </div>
+          <Supplement key={note.analyzedAt?.toMillis?.() ?? 0} uid={user.uid} note={note} />
         </>
       )}
 

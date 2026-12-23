@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateKey, noteContent, noteCost, validImages, validText, MAX_IMAGES_PER_NOTE, MAX_TEXT_CHARS } from "./process.js";
+import { dateKey, failUpdate, noteContent, noteCost, validImages, validText, MAX_IMAGES_PER_NOTE, MAX_TEXT_CHARS } from "./process.js";
 import { userText } from "./prompt.js";
 import { ANALYSIS_SCHEMA, isAnalysis } from "./schema.js";
 import { fakeAnalyzer } from "./fake.js";
@@ -109,4 +109,9 @@ test("userText sends typed text along with photos", () => {
   const both = userText({ imageCount: 2, text: "老師說的重點" }, undefined);
   assert.match(both, /共有 2 張照片/);
   assert.match(both, /<note>\n老師說的重點\n<\/note>/);
+});
+
+test("failUpdate keeps the old analysis when a re-analysis fails", () => {
+  assert.deepEqual(failUpdate(false, "limit", "上限"), { status: "error", errorCode: "limit", errorMessage: "上限" });
+  assert.deepEqual(failUpdate(true, "limit", "上限"), { status: "done", reanalyzeError: { code: "limit", message: "上限" } });
 });

@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDocs,
   query,
@@ -10,6 +11,8 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase.js";
 import { addDays, dayKey, dayStart, schedule } from "./srs.js";
+import { normalizeJa } from "./ruby.js";
+import { MAX_TEXT_CHARS } from "./constants.js";
 
 export const NEW_CARDS_PER_DAY = 20;
 
@@ -52,19 +55,40 @@ export function cardsFromNote(note) {
 
 const pending = new Set();
 
+/** What makes two cards the same: type and front, ignoring readings and spacing. */
+const cardKey = (c) => `${c.type}:${normalizeJa(c.front)}`;
+
+/** The content fields of a card, without its review schedule. */
+const contentOf = ({ id, ...card }) => card;
+
 /**
  * Adds a finished note's flashcards once, then records the count on the note
- * so it is not done again. Safe to call on every render.
+ * so it is not done again. Safe to call on every render. After the note is
+ * analyzed again (cardCount cleared), cards it already has keep their review
+ * progress and only get updated text; new words and grammar points get new
+ * cards. Cards for points the new analysis dropped are kept.
  */
 export async function ensureCards(uid, note) {
   if (note.status !== "done" || note.cardCount != null || pending.has(note.id)) return;
   pending.add(note.id);
   try {
     const cards = cardsFromNote(note);
+    const existing = await getDocs(query(cardsCol(uid), where("noteId", "==", note.id)));
+    const byKey = new Map(existing.docs.map((d) => [cardKey(d.data()), d]));
+    const takenIds = new Set(existing.docs.map((d) => d.id));
+    const stamp = Date.now().toString(36);
+
     const batch = writeBatch(db);
-    for (const { id, ...card } of cards) {
+    for (const card of cards) {
+      const old = byKey.get(cardKey(card));
+      if (old) {
+        batch.update(old.ref, contentOf(card));
+        continue;
+      }
+      // Index-based ids can belong to another card from an earlier analysis.
+      const id = takenIds.has(card.id) ? `${card.id}_${stamp}` : card.id;
       batch.set(doc(cardsCol(uid), id), {
-        ...card,
+        ...contentOf(card),
         state: "new",
         suspended: false,
         reps: 0,
@@ -75,7 +99,8 @@ export async function ensureCards(uid, note) {
         createdAt: serverTimestamp(),
       });
     }
-    batch.update(doc(db, "users", uid, "notes", note.id), { cardCount: cards.length });
+    const total = new Set([...existing.docs.map((d) => cardKey(d.data())), ...cards.map(cardKey)]).size;
+    batch.update(doc(db, "users", uid, "notes", note.id), { cardCount: total });
     await batch.commit();
   } finally {
     pending.delete(note.id);
@@ -114,6 +139,25 @@ export async function renameNote(uid, noteId, title) {
   [...cards.docs, ...mistakes.docs].forEach((d) => batch.update(d.ref, { noteTitle: name }));
   await batch.commit();
   return name;
+}
+
+/**
+ * Saves the note's typed text (photos keep theirs) and sends the note to be
+ * analyzed again. Its flashcards are refreshed once the new analysis is in.
+ */
+export async function reanalyzeNote(uid, note, text) {
+  const typed = (text ?? "").trim();
+  const photos = note.images?.length > 0;
+  if (!photos && !typed) throw new Error("文字筆記不能是空白的。");
+  if ([...typed].length > MAX_TEXT_CHARS) throw new Error(`文字最多 ${MAX_TEXT_CHARS} 個字。`);
+  await updateDoc(doc(db, "users", uid, "notes", note.id), {
+    text: typed || deleteField(),
+    source: photos ? (typed ? "mixed" : "photo") : "text",
+    status: "queued",
+    cardCount: deleteField(),
+    reanalyzeError: deleteField(),
+    updatedAt: serverTimestamp(),
+  });
 }
 
 /** Today's review: due cards first, then new cards up to the daily limit. */

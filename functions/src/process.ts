@@ -79,13 +79,19 @@ export function noteContent(
 /** Photos count one each; text alone counts as one; text with photos is free. */
 export const noteCost = (c: { images: unknown[]; text: string | null }) => (c.images.length ? c.images.length : 1);
 
-async function fail(ref: FirebaseFirestore.DocumentReference, code: string, message: string) {
-  await ref.update({
-    status: "error",
-    errorCode: code,
-    errorMessage: message,
-    updatedAt: FieldValue.serverTimestamp(),
-  });
+/**
+ * The note update for a failed analysis. A note that already has an analysis
+ * (it was being analyzed again) goes back to "done" and keeps it, with the
+ * error in reanalyzeError; otherwise it becomes an "error" note.
+ */
+export function failUpdate(hasAnalysis: boolean, code: string, message: string) {
+  return hasAnalysis
+    ? { status: "done", reanalyzeError: { code, message } }
+    : { status: "error", errorCode: code, errorMessage: message };
+}
+
+async function fail(ref: FirebaseFirestore.DocumentReference, hasAnalysis: boolean, code: string, message: string) {
+  await ref.update({ ...failUpdate(hasAnalysis, code, message), updatedAt: FieldValue.serverTimestamp() });
 }
 
 /**
@@ -100,7 +106,8 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
   const email = (await deps.getEmail(uid))?.toLowerCase();
   const allowed = email ? (await db.doc(`allowlist/${email}`).get()).exists : false;
   if (!allowed) {
-    await fail(noteRef, "forbidden", "這個帳號不在白名單中，無法使用分析功能。");
+    const hasAnalysis = !!(await noteRef.get()).get("analysis");
+    await fail(noteRef, hasAnalysis, "forbidden", "這個帳號不在白名單中，無法使用分析功能。");
     return;
   }
 
@@ -118,13 +125,9 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
     if (!note.exists || note.get("status") !== "queued") return { kind: "skip" as const };
 
     const content = noteContent({ images: note.get("images"), text: note.get("text") }, uid, noteId);
+    const hasAnalysis = !!note.get("analysis");
     if ("error" in content) {
-      tx.update(noteRef, {
-        status: "error",
-        errorCode: "invalid",
-        errorMessage: content.error,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      tx.update(noteRef, { ...failUpdate(hasAnalysis, "invalid", content.error), updatedAt: FieldValue.serverTimestamp() });
       return { kind: "skip" as const };
     }
     const { images, text } = content;
@@ -133,12 +136,8 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
     const limit = Number(settings.get("dailyLimit") ?? DEFAULT_DAILY_LIMIT);
     const used = Number(usage.get("count") ?? 0);
     if (used + cost > limit) {
-      tx.update(noteRef, {
-        status: "error",
-        errorCode: "limit",
-        errorMessage: `已達今日分析上限（每天 ${limit} 張，今天已用 ${used} 張）。明天再試，或請管理員調整上限。`,
-        updatedAt: FieldValue.serverTimestamp(),
-      });
+      const message = `已達今日分析上限（每天 ${limit} 張，今天已用 ${used} 張）。明天再試，或請管理員調整上限。`;
+      tx.update(noteRef, { ...failUpdate(hasAnalysis, "limit", message), updatedAt: FieldValue.serverTimestamp() });
       return { kind: "skip" as const };
     }
 
@@ -147,10 +146,12 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
       status: "analyzing",
       errorCode: FieldValue.delete(),
       errorMessage: FieldValue.delete(),
+      reanalyzeError: FieldValue.delete(),
       updatedAt: FieldValue.serverTimestamp(),
     });
     return {
       kind: "claimed" as const,
+      hasAnalysis,
       images,
       text,
       cost,
@@ -198,6 +199,6 @@ export async function processQueuedNote(deps: Deps, uid: string, noteId: string)
     });
     // Give the quota back: the user did not get a result.
     await usageRef.set({ count: FieldValue.increment(-claim.cost) }, { merge: true });
-    await fail(noteRef, "failed", message);
+    await fail(noteRef, claim.hasAnalysis, "failed", message);
   }
 }

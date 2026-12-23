@@ -32,6 +32,11 @@ export const fakeAnalyzer: Analyzer = async ({ images, text }) => {
         },
       ],
       vocab: [
+        // Photos sent with typed text yield one more word, listed first, so
+        // the emulator shows a re-analysis adding a card.
+        ...(images.length && text
+          ? [{ word: "口語", reading: "こうご", meaning: "口語；口說", partOfSpeech: "名詞", jlpt: "N3" }]
+          : []),
         { word: "宿題", reading: "しゅくだい", meaning: "作業", partOfSpeech: "名詞", jlpt: "N5" },
         { word: "忘れる", reading: "わすれる", meaning: "忘記", partOfSpeech: "動詞(二類)", jlpt: "N5" },
         { word: "財布", reading: "さいふ", meaning: "錢包", partOfSpeech: "名詞", jlpt: "N5" },
