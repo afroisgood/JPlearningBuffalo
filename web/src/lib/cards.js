@@ -142,17 +142,18 @@ export async function renameNote(uid, noteId, title) {
 }
 
 /**
- * Saves the note's typed text (photos keep theirs) and sends the note to be
- * analyzed again. Its flashcards are refreshed once the new analysis is in.
+ * Saves the note's typed text and any photos added to it, and sends the note
+ * to be analyzed again. Its flashcards are refreshed once the new analysis is in.
  */
-export async function reanalyzeNote(uid, note, text) {
+export async function reanalyzeNote(uid, note, text, addedImages = []) {
   const typed = (text ?? "").trim();
-  const photos = note.images?.length > 0;
-  if (!photos && !typed) throw new Error("文字筆記不能是空白的。");
+  const images = [...(note.images ?? []), ...addedImages];
+  if (!images.length && !typed) throw new Error("文字筆記不能是空白的。");
   if ([...typed].length > MAX_TEXT_CHARS) throw new Error(`文字最多 ${MAX_TEXT_CHARS} 個字。`);
   await updateDoc(doc(db, "users", uid, "notes", note.id), {
+    ...(addedImages.length ? { images } : {}),
     text: typed || deleteField(),
-    source: photos ? (typed ? "mixed" : "photo") : "text",
+    source: images.length ? (typed ? "mixed" : "photo") : "text",
     status: "queued",
     cardCount: deleteField(),
     reanalyzeError: deleteField(),
